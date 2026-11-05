@@ -1,21 +1,63 @@
-# LuteLingoApp
+<h1 align="center">LuteLingoApp</h1>
 
-Phone-first reading app for learners of English. Students read English texts, tap any word for its meaning in their own language (Vietnamese or Indonesian today), hear it pronounced, see example sentences, and track every word's learning level, the way [Lute](https://github.com/LuteOrg/lute-v3) does. Teachers manage classes, texts and progress. Any school can host its own copy on Cloudflare's free plan, or [run it on one of its own computers](#run-it-on-your-own-computer-no-cloudflare) with no account at all.
+<p align="center">
+  <b>A phone-first reading app that helps language learners actually remember words.</b><br>
+  Read real texts → tap any word for its meaning &amp; pronunciation → review it with built-in spaced repetition.<br>
+  Open-source and self-hostable: any school can run its own copy <b>free</b> on Cloudflare's free plan.
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/library-en.png" width="150" alt="Library with daily XP goal, streak and texts by level">
+  <img src="docs/screenshots/reader-en.png" width="150" alt="Reader: tap a word for its meaning, level and base word">
+  <img src="docs/screenshots/words-en.png" width="150" alt="My words with flashcards and games">
+  <img src="docs/screenshots/review-en.png" width="150" alt="Flashcard review">
+  <img src="docs/screenshots/game-en.png" width="150" alt="Word matching game">
+</p>
+
+<p align="center">
+  <img alt="License: AGPL-3.0" src="https://img.shields.io/badge/License-AGPL--3.0-2b8a3e">
+  <img alt="Astro 7" src="https://img.shields.io/badge/Astro-7-ff5d01?logo=astro&logoColor=white">
+  <img alt="Cloudflare Workers" src="https://img.shields.io/badge/Cloudflare-Workers-F38020?logo=cloudflare&logoColor=white">
+  <img alt="TypeScript" src="https://img.shields.io/badge/TypeScript-3178C6?logo=typescript&logoColor=white">
+  <img alt="D1 SQLite" src="https://img.shields.io/badge/D1-SQLite-003B57?logo=sqlite&logoColor=white">
+  <img alt="PRs welcome" src="https://img.shields.io/badge/PRs-welcome-6c5ce7">
+</p>
+
+Students read English texts, tap any word for its meaning in their own language (Vietnamese or Indonesian today), hear it pronounced, see example sentences, and track every word's learning level, the way [Lute](https://github.com/LuteOrg/lute-v3) does. Teachers manage classes, texts and progress. Any school can host its own copy on Cloudflare's free plan, or [run it on one of its own computers](#run-it-on-your-own-computer-no-cloudflare) with no account at all.
 
 - **Stack:** Astro 7 (server output) on Cloudflare Workers, D1 (SQLite), plain TypeScript. No UI framework.
-- **Developer:** [souljasec](https://github.com/souljasec)
+- **Developer / maintainer:** [souljasec](https://github.com/souljasec)
 - **License:** [AGPL-3.0-or-later](LICENSE): free to use, change and self-host
 - **Based on:** [Lute v3](https://github.com/LuteOrg/lute-v3) (MIT), see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)
 
-<p align="center">
-  <img src="docs/screenshots/library-en.png" width="160" alt="Library with daily XP goal, streak and texts by level">
-  <img src="docs/screenshots/reader-en.png" width="160" alt="Reader: tap a word for its Vietnamese meaning, level and base word">
-  <img src="docs/screenshots/words-en.png" width="160" alt="My words with flashcards and games">
-  <img src="docs/screenshots/review-en.png" width="160" alt="Flashcard review">
-  <img src="docs/screenshots/game-en.png" width="160" alt="Word matching game">
-</p>
-
 > LuteLingoApp is an independent project based on Lute v3. It is not affiliated with or endorsed by the Lute project or its authors.
+
+---
+
+## 🏫 Who uses it
+
+LuteLingoApp is already in use in real classrooms — each school self-hosts its own copy on Cloudflare's free plan:
+
+- **Lingaha** — a Vietnamese language center, for students learning English.
+- **Ponpes Tahfidz Darul Ukhuwah** — an Indonesian tahfidz boarding school, for English reading practice.
+
+It's a young project, and its users are teachers and students rather than developers — so the GitHub star count is low while real learners already use it every day.
+
+---
+
+## 🚀 Self-host in minutes
+
+Any school can run its own private copy on **Cloudflare's free plan** — roughly **500 active students/day** before any paid tier (see [Costs and limits](#costs-and-limits-cloudflare-free-plan)):
+
+```sh
+npm install
+npx wrangler login                 # or set CLOUDFLARE_API_TOKEN in .env
+npx wrangler d1 create lutelingo   # paste the database_id into wrangler.jsonc
+npm run db:migrate:remote          # create tables + starter texts
+npm run deploy                     # prints your app's URL
+```
+
+No cloud at all? Run it **fully offline on one computer, no account** — see [Run it on your own computer](#run-it-on-your-own-computer-no-cloudflare). Full guide: [Deploy (host your own copy)](#deploy-host-your-own-copy).
 
 ---
 
