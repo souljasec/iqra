@@ -10,14 +10,14 @@ const user = Astro.locals.user!;
 // Up to 20 due learning terms, oldest due first, with their base word's meaning if linked.
 const { results: cards } = await env.DB.prepare(
   `SELECT w.term, w.translation, w.status, w.parent, w.sentence, p.translation AS parent_t
-   FROM saved_words w LEFT JOIN saved_words p ON p.user_id = w.user_id AND p.term = w.parent AND w.parent != ''
-   WHERE w.user_id = ? AND ${statusSql('w.status').learning} AND w.due_at <= unixepoch()
+   FROM words w LEFT JOIN words p ON p.user_id = w.user_id AND p.lang = w.lang AND p.term = w.parent AND w.parent != ''
+   WHERE w.user_id = ? AND w.lang = ? AND ${statusSql('w.status').learning} AND w.due_at <= unixepoch()
    ORDER BY w.due_at, w.status LIMIT 20`,
 )
-  .bind(user.id)
+  .bind(user.id, user.learning)
   .all<{ term: string; translation: string; status: number; parent: string; sentence: string; parent_t: string | null }>();
 
-const config = { rate: user.speech_rate, cards, i18n: { noMeaning: t('review.noMeaning'), done: t('xp.reviewDone') } };
+const config = { rate: user.speech_rate, lang: user.learning, cards, i18n: { noMeaning: t('review.noMeaning'), done: t('xp.reviewDone') } };
 ---
 
 <App title={t('review.title')} back="/words">
@@ -36,8 +36,8 @@ const config = { rate: user.speech_rate, cards, i18n: { noMeaning: t('review.noM
           <span id="lvl" class="lvl"></span>
           <div class="front">
             <button id="say" class="icon-btn" aria-label={t('read.listen')}><Icon name="speaker" /></button>
-            <p id="term" lang="en"></p>
-            <p id="ctx" class="ctx" lang="en" hidden></p>
+            <p id="term" lang={user.learning}></p>
+            <p id="ctx" class="ctx" lang={user.learning} hidden></p>
           </div>
           <div id="back" hidden>
             <p id="meaning"></p>
@@ -86,7 +86,8 @@ const config = { rate: user.speech_rate, cards, i18n: { noMeaning: t('review.noM
 </style>
 
 <script>
-  import { pickVoice } from '../scripts/voice.ts';
+  import type { Learn } from '../lib/languages.ts';
+  import { speak } from '../scripts/voice.ts';
   import { celebrate, xpFeedback } from '../scripts/celebrate.ts';
 
   const root = document.getElementById('review');
@@ -94,23 +95,14 @@ const config = { rate: user.speech_rate, cards, i18n: { noMeaning: t('review.noM
     const $ = (id: string) => document.getElementById(id)!;
     const config = JSON.parse(root.dataset.config!) as {
       rate: number;
+      lang: Learn;
       cards: { term: string; translation: string; status: number; parent: string; sentence: string; parent_t: string | null }[];
       i18n: { noMeaning: string; done: string };
     };
     let i = 0;
     let fetched = ''; // meaning looked up for a card that had none
 
-    const say = (text: string) => {
-      const s = window.speechSynthesis;
-      if (!s) return;
-      const u = new SpeechSynthesisUtterance(text);
-      u.lang = 'en-US';
-      u.rate = config.rate;
-      const v = pickVoice();
-      if (v) u.voice = v;
-      s.cancel();
-      s.speak(u);
-    };
+    const say = (text: string) => speak(text, config.lang, config.rate);
 
     /** The source sentence with the term marked, built from text nodes only (no HTML). */
     function context(el: HTMLElement, sentence: string, term: string) {
@@ -152,7 +144,7 @@ const config = { rate: user.speech_rate, cards, i18n: { noMeaning: t('review.noM
       if (!c.translation) {
         // Terms marked before their meaning loaded: look it up now and keep it.
         try {
-          const r = await fetch('/api/translate?q=' + encodeURIComponent(c.term));
+          const r = await fetch(`/api/translate?lang=${config.lang}&q=${encodeURIComponent(c.term)}`);
           const j = r.ok ? await r.json() : null;
           if (config.cards[i] === c) {
             fetched = j?.vi ?? '';
@@ -173,7 +165,7 @@ const config = { rate: user.speech_rate, cards, i18n: { noMeaning: t('review.noM
       const r = await fetch('/api/review', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ term: c.term, correct, translation: fetched }),
+        body: JSON.stringify({ lang: config.lang, term: c.term, correct, translation: fetched }),
       });
       const xp = r.ok ? (await r.json()).xp : undefined;
       const last = i + 1 >= config.cards.length;

@@ -11,6 +11,8 @@ declare global {
     text_size: import('./lib/prefs.ts').Size;
     speech_rate: number;
     theme: import('./lib/prefs.ts').Theme;
+    learning: import('./lib/languages.ts').Learn;
+    meaning: import('./lib/prefs.ts').Study['meaning'];
   };
 
   // Bindings from wrangler.jsonc, read via `import { env } from 'cloudflare:workers'`.
@@ -23,7 +25,7 @@ declare global {
     interface Locals {
       user: User | null;
       lang: import('./lib/i18n.ts').Lang;
-      t: (key: import('./lib/i18n.ts').Key) => string;
+      t: import('./lib/i18n.ts').Translate;
     }
   }
 }

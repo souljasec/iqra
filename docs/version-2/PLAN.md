@@ -1,6 +1,6 @@
 # Plan: IQRA 2.0 (today: LuteLingoApp)
 
-Status: **step 0 done: the look in `design-drafts.html` is approved for now (2026-12-13). Paused here; app code not started. Next: step 1.** Written 2026-12-13 against v1.5.0. Screen details and reasons are in `LingQ-deep-dive.md`.
+Status: **steps 0 and 1 done (2026-12-13). Next: step 2.** Step 1 notes are at the end of "Step 1 in detail". Written 2026-12-13 against v1.5.0. Screen details and reasons are in `LingQ-deep-dive.md`.
 
 ## 1. Goal
 
@@ -200,6 +200,16 @@ Step 6 can run alongside steps 1–5. Languages come before the reader, because 
 | `src/lib/texts.ts`, `insights.ts`, `admin.ts`, `api/words.ts`, `api/review.ts`, `words.astro`, `review.astro`, `play/[game].astro` | every word query includes the language |
 | `src/lib/i18n.ts`, `prefs.ts`, `src/brand/locale.ts` | all three app languages everywhere; texts that say "English" use the learned language's name |
 | `signup.astro`, `account.astro`, `texts/edit.astro`, `admin/classes/[id].astro` | language choice; joining a class sets the student's language to the class's |
+
+**As built**
+- The app offers English, Vietnamese and Indonesian. Arabic is added to `languages.ts` in step 5.
+- Inside a text, the text's own language counts, not the one in Settings.
+- Joining a class switches the student to its language, also when the teacher adds them. They can switch back.
+- At sign-up, meanings start in the interface language (unless that is the one being learned).
+- Class category limits apply only to the library of the class's language.
+- With voices on the device but none for the language, nothing is spoken. The message with install steps comes in step 4.
+- `src/lib/compounds.ts` holds a starter list of Vietnamese compounds. **A native speaker must check it** (step 6).
+- Going back: `scripts/back-to-1.5.sql`. A word deleted in 2.0 comes back there.
 
 ### Step 4 in detail
 As in `LingQ-deep-dive.md`, 4.1 and 4.2: `src/lib/player.ts` (pure, tested) holds the current sentence for both the player and sentence mode; `src/scripts/player.ts` runs the speech. One change: the reader hides the tab bar, so the player sits at the very bottom.

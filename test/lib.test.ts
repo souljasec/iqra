@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { hashPassword, verifyPassword, randomToken, sha256, joinCode } from '../src/lib/crypto.ts';
+import type { Learn } from '../src/lib/languages.ts';
 import { parse, parseParagraph, wordsOf, findPhrases, gapSplit } from '../src/lib/tokenize.ts';
 
 test('password hash verifies only the right password', async () => {
@@ -19,8 +20,8 @@ test('tokens and codes', async () => {
   assert.match(joinCode(), /^[A-HJKMNP-Z2-9]{6}$/);
 });
 
-const words = (text: string) => wordsOf(parse(text));
-const sentences = (text: string) => parseParagraph(text).map((s) => s.map((t) => t.w).join('').trim());
+const words = (text: string, lang: Learn = 'en') => wordsOf(parse(text, lang));
+const sentences = (text: string, lang: Learn = 'en') => parseParagraph(text, lang).map((s) => s.map((t) => t.w).join('').trim());
 
 test('words: Vietnamese names, contractions, curly apostrophes', () => {
   assert.deepEqual(words("Bác Hồ didn’t stop. It's 1945!"), ['bác', 'hồ', "didn't", 'stop', "it's"]);
@@ -39,13 +40,13 @@ test('sentences split like Lute, abbreviations stay inside', () => {
 
 test('paragraphs are lines; text round-trips', () => {
   const text = 'Hi, you...\n\n  Second line.\nThird';
-  const p = parse(text);
+  const p = parse(text, 'en');
   assert.equal(p.length, 3);
   assert.equal(p[0].flat().map((t) => t.w).join(''), 'Hi, you…');
 });
 
 test('saved phrases are found longest-first without overlap', () => {
-  const [s] = parseParagraph('A long time ago, King Le Loi got a magic sword.');
+  const [s] = parseParagraph('A long time ago, King Le Loi got a magic sword.', 'en');
   const got = findPhrases(s, new Set(['long time ago', 'time ago', 'magic sword', 'king le loi']));
   assert.deepEqual(got.map(([a, b]) => s.slice(a, b + 1).map((t) => t.w).join('')), ['long time ago', 'King Le Loi', 'magic sword']);
 });
@@ -54,7 +55,8 @@ import { baseForms } from '../src/lib/lemma.ts';
 import { review, dueFor, INTERVAL } from '../src/lib/srs.ts';
 
 test('base-form suggestions', () => {
-  const first = (w: string) => baseForms(w)[0];
+  const bases = (w: string) => baseForms(w, 'en');
+  const first = (w: string) => bases(w)[0];
   assert.equal(first('went'), 'go');
   assert.equal(first('children'), 'child');
   assert.equal(first('better'), 'good');
@@ -65,13 +67,14 @@ test('base-form suggestions', () => {
   assert.equal(first('running'), 'run');
   assert.equal(first('stopped'), 'stop');
   assert.equal(first('walked'), 'walk');
-  assert.ok(baseForms('making').includes('make'));
-  assert.ok(baseForms('liked').includes('like'));
-  assert.ok(baseForms('agreed').includes('agree'));
+  assert.ok(bases('making').includes('make'));
+  assert.ok(bases('liked').includes('like'));
+  assert.ok(bases('agreed').includes('agree'));
   assert.equal(first("Tom's"), 'tom');
-  assert.deepEqual(baseForms('this'), []);
-  assert.deepEqual(baseForms('morning'), []);
-  assert.deepEqual(baseForms('go'), []);
+  assert.deepEqual(bases('this'), []);
+  assert.deepEqual(bases('morning'), []);
+  assert.deepEqual(bases('go'), []);
+  assert.deepEqual(baseForms('cities', 'id'), [], 'the rules are English only');
 });
 
 test('flashcard scheduling', () => {
@@ -125,11 +128,12 @@ import { parsePrefs } from '../src/lib/prefs.ts';
 test('settings form: only listed choices are accepted', () => {
   const form = (o: Record<string, string>) => new Map(Object.entries(o));
   const ok = { ui_lang: 'en', text_size: 'large', speech_rate: 'slow', daily_goal: '30', theme: 'dim' };
-  assert.deepEqual(parsePrefs(form(ok)), { ui_lang: 'en', text_size: 'large', speech_rate: 0.7, daily_goal: 30, theme: 'dim' });
-  for (const [k, bad] of [['ui_lang', 'xx'], ['text_size', 'huge'], ['speech_rate', '2'], ['speech_rate', 'toString'], ['daily_goal', '25'], ['theme', 'neon']]) {
-    assert.equal(parsePrefs(form({ ...ok, [k]: bad })), null, `${k}=${bad} refused`);
+  const now = { learning: 'en', meaning: '' } as const;
+  assert.deepEqual(parsePrefs(form(ok), now), { ...now, ui_lang: 'en', text_size: 'large', speech_rate: 0.7, daily_goal: 30, theme: 'dim' });
+  for (const [k, bad] of [['ui_lang', 'xx'], ['text_size', 'huge'], ['speech_rate', '2'], ['speech_rate', 'toString'], ['daily_goal', '25'], ['theme', 'neon'], ['learning', 'xx'], ['meaning', 'toString']]) {
+    assert.equal(parsePrefs(form({ ...ok, [k]: bad }), now), null, `${k}=${bad} refused`);
   }
-  assert.equal(parsePrefs(form({})), null);
+  assert.equal(parsePrefs(form({}), now), null);
 });
 
 import { tryJoinCodes } from '../src/lib/crypto.ts';
@@ -205,17 +209,19 @@ test('who may edit a text', () => {
 test('text form: bounded fields, allowed audience only', () => {
   const form = (pairs: [string, string][]) => new URLSearchParams(pairs);
   const base: [string, string][] = [['title', '  T  '], ['body', 'a\r\nb  '], ['category', ' Kids '], ['level', '9']];
-  const asStudent = { visibility: visibilityOptions(false), classIds: new Set([3, 4]), foreign: false, current: { visibility: 'private', classIds: [] } };
+  const asStudent = { visibility: visibilityOptions(false), classIds: new Set([3, 4]), foreign: false, current: { visibility: 'private', classIds: [], lang: 'en' as const } };
   const v = parseTextForm(form([...base, ['visibility', 'all'], ['class', '3'], ['class', '99']]), asStudent);
-  assert.deepEqual(v, { title: 'T', body: 'a\nb', visibility: 'private', classIds: [3], category: 'Kids', level: 3 });
+  assert.deepEqual(v, { title: 'T', body: 'a\nb', visibility: 'private', classIds: [3], category: 'Kids', level: 3, lang: 'en' });
+  assert.equal(parseTextForm(form([...base, ['lang', 'vi']]), asStudent).lang, 'vi');
+  assert.equal(parseTextForm(form([...base, ['lang', 'xx']]), asStudent).lang, 'en', 'an unknown language changes nothing');
   assert.equal(parseTextForm(form([['title', 'x'.repeat(300)], ...base.slice(1)]), asStudent).title.length, 200);
   assert.equal(parseTextForm(form([...base.slice(0, 3), ['level', 'abc']]), asStudent).level, 0);
   // An admin moderating a student's text changes only the content, never owner or audience.
-  const moderating = { ...asStudent, visibility: visibilityOptions(true), foreign: true, current: { visibility: 'classes', classIds: [4] } };
+  const moderating = { ...asStudent, visibility: visibilityOptions(true), foreign: true, current: { visibility: 'classes', classIds: [4], lang: 'en' as const } };
   const m = parseTextForm(form([...base, ['visibility', 'all'], ['class', '3']]), moderating);
   assert.deepEqual([m.visibility, m.classIds], ['classes', [4]]);
   assert.equal(parseTextForm(form([...base, ['visibility', 'classes']]), asStudent).visibility, 'classes', 'an allowed choice is kept');
-  assert.deepEqual(parseTextForm(form([]), asStudent), { title: '', body: '', visibility: 'private', classIds: [], category: '', level: 0 }, 'empty form');
+  assert.deepEqual(parseTextForm(form([]), asStudent), { title: '', body: '', visibility: 'private', classIds: [], category: '', level: 0, lang: 'en' }, 'empty form');
   assert.deepEqual(visibilityOptions(true), ['all', 'classes', 'private']);
   assert.deepEqual(visibilityOptions(false), ['private', 'classes']);
 });
@@ -279,13 +285,13 @@ test('term input: cleaned and bounded, invalid input refused', () => {
   assert.equal(cleanTerm(undefined), '');
   assert.equal(cleanTerm('x'.repeat(300)).length, 200);
   assert.deepEqual(parseTermInput({ term: ' Went ', translation: ' đi ', status: 3, parent: 'Go', sentence: ' We  went\nhome. ' }),
-    { term: 'went', translation: 'đi', status: 3, parent: 'go', sentence: 'We went home.' });
-  assert.deepEqual(parseTermInput({ term: 'cat' }), { term: 'cat', translation: '', status: 1, parent: null, sentence: '' }, 'defaults: level 1, parent left as is');
+    { lang: 'en', term: 'went', translation: 'đi', status: 3, parent: 'go', sentence: 'We went home.' });
+  assert.deepEqual(parseTermInput({ term: 'cat' }), { lang: 'en', term: 'cat', translation: '', status: 1, parent: null, sentence: '' }, 'defaults: level 1, parent left as is');
   assert.equal(parseTermInput({ term: 'cat', parent: '' })?.parent, '', 'empty parent unlinks');
   assert.equal(parseTermInput({ term: 'cat', status: '3' })?.status, 3, 'a level sent as text is read as a number');
   assert.equal(parseTermInput({ term: 'x', translation: 'y'.repeat(600) })?.translation.length, 500);
   assert.equal(parseTermInput({ term: 'x', sentence: 'y'.repeat(400) })?.sentence.length, 300);
-  for (const bad of [{}, { term: '  ' }, { term: 'cat', status: 7 }, { term: 'cat', parent: 'Cat' }, null, 'cat']) {
+  for (const bad of [{}, { term: '  ' }, { term: 'cat', status: 7 }, { term: 'cat', parent: 'Cat' }, { term: 'cat', lang: 'xx' }, null, 'cat']) {
     assert.equal(parseTermInput(bad), null, JSON.stringify(bad));
   }
 });
@@ -302,12 +308,17 @@ test('phrase length and new-word XP', () => {
 
 import { translationQuery, googleText, myMemoryResult, mainMeaning } from '../src/lib/meanings.ts';
 
+const query = (q: string, lang = 'en') => translationQuery(new URLSearchParams({ q, lang }));
+
 test('translation query: trimmed, bounded, short ones cacheable', () => {
-  assert.equal(translationQuery('   '), null);
-  assert.equal(translationQuery(null), null);
-  assert.deepEqual(translationQuery('  Long Time Ago '), { q: 'Long Time Ago', key: 'long time ago', cacheable: true });
-  assert.equal(translationQuery('one two three four')?.cacheable, false, 'sentences are not cached (may be private)');
-  assert.equal(translationQuery('x'.repeat(600))?.q.length, 500);
+  assert.equal(query('   '), null);
+  assert.equal(translationQuery(new URLSearchParams()), null);
+  assert.deepEqual(query('  Long Time Ago '), { q: 'Long Time Ago', key: 'long time ago', cacheable: true, lang: 'en' });
+  assert.equal(query('one two three four')?.cacheable, false, 'sentences are not cached (may be private)');
+  assert.equal(query('x'.repeat(600))?.q.length, 500);
+  assert.equal(translationQuery(new URLSearchParams({ q: 'cat' }))?.lang, 'en', 'pages opened before 2.0 send no language');
+  assert.equal(query('mèo', 'vi')?.lang, 'vi');
+  assert.equal(query('cat', 'xx'), null);
 });
 
 test('service replies: Google text, MyMemory main and alternatives, Google preferred', () => {
@@ -324,8 +335,8 @@ test('service replies: Google text, MyMemory main and alternatives, Google prefe
 import { translationAnswer } from '../src/lib/meanings.ts';
 
 test('translation answer: other meanings only for short queries', () => {
-  const word = translationQuery('capital')!;
-  const sentence = translationQuery('the capital is big')!;
+  const word = query('capital')!;
+  const sentence = query('the capital is big')!;
   const mm = { main: 'vốn', alts: ['thủ đô, tiền vốn'] };
   assert.deepEqual(translationAnswer(word, 'thủ đô', mm), { vi: 'thủ đô', alts: ['tiền vốn'] });
   assert.deepEqual(translationAnswer(sentence, 'thủ đô lớn', mm), { vi: 'thủ đô lớn', alts: [] });
@@ -335,9 +346,9 @@ test('translation answer: other meanings only for short queries', () => {
 import { parseReviewInput } from '../src/lib/srs.ts';
 
 test('flashcard answer input', () => {
-  assert.deepEqual(parseReviewInput({ term: ' Harbour ', correct: true, translation: ' bến cảng ' }), { term: 'harbour', correct: true, translation: 'bến cảng' });
-  assert.deepEqual(parseReviewInput({ term: 'x', correct: 'yes' }), { term: 'x', correct: true, translation: '' }, 'any truthy answer counts as correct');
-  assert.deepEqual(parseReviewInput(null), { term: '', correct: false, translation: '' });
+  assert.deepEqual(parseReviewInput({ term: ' Harbour ', correct: true, translation: ' bến cảng ' }), { lang: 'en', term: 'harbour', correct: true, translation: 'bến cảng' });
+  assert.deepEqual(parseReviewInput({ term: 'x', correct: 'yes' }), { lang: 'en', term: 'x', correct: true, translation: '' }, 'any truthy answer counts as correct');
+  assert.deepEqual(parseReviewInput(null), { lang: 'en', term: '', correct: false, translation: '' });
   assert.equal(parseReviewInput({ term: 'x', translation: 'y'.repeat(600) }).translation.length, 500);
 });
 
@@ -372,10 +383,10 @@ test('Tatoeba examples: translated into our language, at least 4 words, at most 
     s('Ships leave the harbour early.', { lang: 'vie', text: 'Tàu rời cảng sớm.' }),
     s('A fourth good example sentence.', { lang: 'vie', text: 'Câu thứ tư.' }),
   ];
-  assert.deepEqual(tatoebaExamples(data, 'vie').map((x) => x.en), ['We walked to the harbour.', 'The harbour lights are on.', 'Ships leave the harbour early.']);
-  assert.equal(tatoebaExamples(data, 'vie')[0].tr, 'Chúng tôi đi bộ ra bến cảng.');
-  assert.deepEqual(tatoebaExamples(data, 'ind').map((x) => x.tr), ['Pelabuhan sibuk.']);
-  assert.deepEqual(tatoebaExamples(undefined, 'vie'), []);
+  assert.deepEqual(tatoebaExamples(data, 'vi').map((x) => x.text), ['We walked to the harbour.', 'The harbour lights are on.', 'Ships leave the harbour early.']);
+  assert.equal(tatoebaExamples(data, 'vi')[0].tr, 'Chúng tôi đi bộ ra bến cảng.');
+  assert.deepEqual(tatoebaExamples(data, 'id').map((x) => x.tr), ['Pelabuhan sibuk.']);
+  assert.deepEqual(tatoebaExamples(undefined, 'vi'), []);
 });
 
 test('example highlighting: the looked-up words, ignoring capitals and punctuation', () => {
@@ -406,19 +417,24 @@ test('reader panel: choosing a base word', () => {
   assert.equal(newParent('', null, terms), null, 'unlinking adds nothing');
 });
 
-import { sortEnglish, chooseVoice } from '../src/lib/voices.ts';
+import { voicesFor, chooseVoice } from '../src/lib/voices.ts';
 
 test('voices: English only, US first, offline first; the saved choice, else the school default', () => {
   const v = (name: string, lang = 'en-US', localService = true, isDefault = false) => ({ name, lang, localService, default: isDefault, voiceURI: `uri:${name}` });
   const all = [v('Zed', 'en-GB'), v('Bells'), v('Online', 'en-US', false), v('Linh', 'vi-VN'), v('Alex'), v('Kate', 'en-gb')];
-  assert.deepEqual(sortEnglish(all).map((x) => x.name), ['Alex', 'Online', 'Kate', 'Zed'], 'no novelty or non-English voices');
+  assert.deepEqual(voicesFor(all, 'en').map((x) => x.name), ['Alex', 'Online', 'Kate', 'Zed'], 'no novelty or non-English voices');
   const us = [v('Alex'), v('Samantha (Enhanced)'), v('Phone', 'en-US', true, true), v('Online', 'en-US', false)];
-  assert.equal(chooseVoice(us, 'uri:Alex')?.name, 'Alex', 'the saved choice');
-  assert.equal(chooseVoice(us, 'uri:gone')?.name, 'Samantha (Enhanced)', 'saved voice missing: school default');
-  assert.equal(chooseVoice([v('Online', 'en-US', false), v('Phone', 'en-US', false, true)], '')?.name, 'Phone', "then the phone's default US voice");
-  assert.equal(chooseVoice([v('Online', 'en-US', false), v('Alex')], '')?.name, 'Alex', 'then an offline US voice');
-  assert.equal(chooseVoice([v('Kate', 'en-GB', false)], '')?.name, 'Kate', 'then any English voice');
-  assert.equal(chooseVoice([], ''), undefined);
+  assert.equal(chooseVoice(us, 'uri:Alex', 'en')?.name, 'Alex', 'the saved choice');
+  assert.equal(chooseVoice(us, 'uri:gone', 'en')?.name, 'Samantha (Enhanced)', 'saved voice missing: school default');
+  assert.equal(chooseVoice([v('Online', 'en-US', false), v('Phone', 'en-US', false, true)], '', 'en')?.name, 'Phone', "then the phone's default US voice");
+  assert.equal(chooseVoice([v('Online', 'en-US', false), v('Alex')], '', 'en')?.name, 'Alex', 'then an offline US voice');
+  assert.equal(chooseVoice([v('Kate', 'en-GB', false)], '', 'en')?.name, 'Kate', 'then any English voice');
+  assert.equal(chooseVoice([], '', 'en'), undefined);
+  const phone = [v('Samantha'), v('Linh', 'vi-VN'), v('Damayanti', 'id-ID'), v('Old Android', 'in_ID'), v('Anh', 'vi-VN')];
+  assert.deepEqual(voicesFor(phone, 'vi').map((x) => x.name), ['Anh', 'Linh']);
+  assert.equal(chooseVoice(voicesFor(phone, 'vi'), '', 'vi')?.name, 'Linh', "the language's own default");
+  assert.deepEqual(voicesFor(phone, 'id').map((x) => x.name), ['Damayanti', 'Old Android'], 'also the old code for Indonesian');
+  assert.equal(chooseVoice(voicesFor([v('Samantha')], 'vi'), '', 'vi'), undefined, 'never another language');
 });
 
 import { wordParts, spokenAt, scrollFor } from '../src/lib/sheet.ts';
@@ -439,4 +455,79 @@ test('keeping the selection visible: scroll up past the panel, or down from unde
   assert.equal(scrollFor(600, 640, 60, 500), 140, 'hidden by the panel: scroll it above');
   assert.equal(scrollFor(200, 900, 60, 500), 124, 'never scroll its top under the header');
   assert.equal(scrollFor(50, 90, 60, 500), -26, 'under the header: scroll back');
+});
+
+import { LEARN, isLearn, language, langOr, meaningLang, requestLang } from '../src/lib/languages.ts';
+import { compoundsOf } from '../src/lib/compounds.ts';
+import { firstStudy, parseStudy } from '../src/lib/prefs.ts';
+import { googleUrl, myMemoryUrl, tatoebaUrl } from '../src/lib/meanings.ts';
+import { LANGS, translator, type Lang } from '../src/lib/i18n.ts';
+import { locale } from '../src/brand/locale.ts';
+
+test('languages: known codes only; requests without one are English', () => {
+  assert.deepEqual(['en', 'vi', 'id', 'xx', 'toString', null].map(isLearn), [true, true, true, false, false, false]);
+  assert.deepEqual([undefined, null, 'vi', 'xx', ''].map(requestLang), ['en', 'en', 'vi', null, null]);
+  assert.deepEqual([langOr('vi', 'en'), langOr('xx', 'en'), langOr(null, 'id')], ['vi', 'en', 'id']);
+});
+
+test('meanings are never in the language being learned', () => {
+  assert.equal(meaningLang('en', ''), locale.translateTo, "this copy's default, as in 1.5");
+  assert.equal(meaningLang('en', 'id'), 'id');
+  assert.equal(meaningLang('vi', 'vi'), 'en');
+  assert.equal(meaningLang('en', 'en'), locale.translateTo);
+  for (const learning of LEARN) for (const chosen of ['', ...LEARN]) assert.notEqual(meaningLang(learning, chosen), learning);
+});
+
+test('study languages: from the settings form and at sign-up', () => {
+  const form = (o: Record<string, string>) => new URLSearchParams(o);
+  const now = { learning: 'en', meaning: '' } as const;
+  assert.deepEqual(parseStudy(form({}), now), now, 'a form without them changes nothing');
+  assert.deepEqual(parseStudy(form({ learning: 'vi' }), now), { learning: 'vi', meaning: '' });
+  assert.deepEqual(parseStudy(form({ learning: 'id', meaning: 'vi' }), now), { learning: 'id', meaning: 'vi' });
+  assert.deepEqual(parseStudy(form({ learning: 'vi', meaning: 'vi' }), now), { learning: 'vi', meaning: 'en' }, 'a clash is resolved');
+  assert.equal(parseStudy(form({ learning: 'vi', meaning: '' }), now), null);
+  assert.deepEqual(firstStudy('en', 'vi'), { learning: 'en', meaning: 'vi' });
+  assert.deepEqual(firstStudy('vi', 'vi'), { learning: 'vi', meaning: '' });
+});
+
+test('Indonesian: hyphenated words are whole, abbreviations do not end a sentence', () => {
+  assert.deepEqual(words('Anak-anak bermain - di taman.', 'id'), ['anak-anak', 'bermain', 'di', 'taman']);
+  assert.deepEqual(words('A well-known man.'), ['a', 'well', 'known', 'man'], 'English still splits them');
+  assert.deepEqual(sentences('Rumah Bpk. Budi di Jl. Merdeka. Besar sekali!', 'id'), ['Rumah Bpk. Budi di Jl. Merdeka.', 'Besar sekali!']);
+});
+
+test('Vietnamese: loose accents are joined, compounds are found as one word', () => {
+  assert.deepEqual(words('Tôi là người Việt.'.normalize('NFD'), 'vi'), ['tôi', 'là', 'người', 'việt']);
+  assert.equal(cleanTerm('Việt'.normalize('NFD')), 'việt'.normalize('NFC'));
+  assert.deepEqual(sentences('GS. Nam sống ở TP. Huế. Anh ấy vui.', 'vi'), ['GS. Nam sống ở TP. Huế.', 'Anh ấy vui.']);
+  const [s] = parseParagraph('Học sinh đi xe đạp, học. Sinh', 'vi');
+  const found = findPhrases(s, new Set(compoundsOf('vi'))).map(([a, b]) => s.slice(a, b + 1).map((t) => t.w).join(''));
+  assert.deepEqual(found, ['Học sinh', 'xe đạp']);
+});
+
+test('compound list: clean, at least two parts, no repeats; only Vietnamese has one', () => {
+  const vi = [...compoundsOf('vi')];
+  assert.ok(vi.length > 100);
+  for (const w of vi) {
+    assert.equal(w, cleanTerm(w), w);
+    assert.ok(!isTooLong(w), w);
+    assert.ok(parse(w, 'vi').flat(2).filter((t) => t.word).length >= 2, w);
+  }
+  assert.equal(compoundsOf('en').size, 0);
+});
+
+test('service addresses carry both languages and an escaped query', () => {
+  assert.match(googleUrl('a&b', 'id', 'en'), /sl=id&tl=en&q=a%26b$/);
+  assert.match(myMemoryUrl('học sinh', 'vi', 'en'), /langpair=vi\|en&q=h%E1%BB%8Dc%20sinh$/);
+  assert.match(tatoebaUrl('rumah', 'id', 'vi'), /lang=ind&.*trans:lang=vie&q=rumah$/);
+});
+
+test('interface strings: placeholders filled, the same ones in every language', () => {
+  assert.equal(translator('en')('settings.voiceNone', { lang: 'Vietnamese' }), 'This device has no Vietnamese voice yet.');
+  assert.match(translator('en')('settings.voiceNone'), /\{lang\}/, 'left visible when not given');
+  for (const ui of Object.keys(LANGS) as Lang[]) {
+    for (const key of ['settings.voiceHint', 'settings.voiceNone', 'games.matchHelp'] as const) assert.match(translator(ui)(key), /\{lang\}/, `${ui} ${key}`);
+    for (const l of LEARN) assert.ok(translator(ui)(`lang.${l}`), `${ui} names ${l}`);
+  }
+  for (const l of LEARN) assert.ok(language(l).name);
 });

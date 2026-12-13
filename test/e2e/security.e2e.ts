@@ -309,7 +309,7 @@ describe('security', { concurrency: false }, () => {
     assert.equal(r.status, 200);
     assert.equal(r.body.status, 2);
     assert.equal(r.body.xp.gained, 2);
-    assert.equal(sql(`SELECT translation FROM saved_words w JOIN users u ON u.id = w.user_id WHERE u.email = '${c.email}' AND term = 'anchor'`)[0].translation, 'mỏ neo', 'meaning kept when none was saved');
+    assert.equal(sql(`SELECT translation FROM words w JOIN users u ON u.id = w.user_id WHERE u.email = '${c.email}' AND term = 'anchor'`)[0].translation, 'mỏ neo', 'meaning kept when none was saved');
     assert.equal((await c.json('/api/review', { term: 'nothing', correct: true })).status, 404);
     assert.equal((await c.json('/api/review', { term: 'rope', correct: true })).status, 404, 'known words are not cards');
   });
@@ -362,7 +362,7 @@ describe('security', { concurrency: false }, () => {
     for (let i = 0; i < 7; i++) gains.push((await c.json('/api/games', { game: 'match' })).body.xp.gained);
     assert.deepEqual(gains, [5, 5, 5, 5, 5, 5, 0]);
     assert.equal((await c.json('/api/games', { game: 'fill' })).body.xp.gained, 0, 'one cap shared by all games');
-    assert.equal(sql(`SELECT count(*) AS n FROM saved_words w JOIN users u ON u.id = w.user_id WHERE u.email = '${c.email}' AND w.status = 1`)[0].n, 11, 'levels unchanged');
+    assert.equal(sql(`SELECT count(*) AS n FROM words w JOIN users u ON u.id = w.user_id WHERE u.email = '${c.email}' AND w.status = 1`)[0].n, 11, 'levels unchanged');
   });
 
   test('I1 invalid term input is rejected or bounded', { skip: !up && 'dev server not running' }, async () => {
@@ -370,7 +370,7 @@ describe('security', { concurrency: false }, () => {
     assert.equal((await bob.json('/api/words', { term: 'go', status: 1, parent: 'go' })).status, 400);
     assert.equal((await bob.json('/api/words', { term: '', status: 1 })).status, 400);
     await bob.json('/api/words', { term: 'a'.repeat(5000), status: 1 });
-    assert.equal(sql(`SELECT max(length(term)) AS n FROM saved_words WHERE user_id = ${bob.id()}`)[0].n <= 200, true);
+    assert.equal(sql(`SELECT max(length(term)) AS n FROM words WHERE user_id = ${bob.id()}`)[0].n <= 200, true);
   });
 
   test('I2 sign-up validation: duplicate email and password length', { skip: !up && 'dev server not running' }, async () => {
@@ -472,7 +472,7 @@ describe('security', { concurrency: false }, () => {
     const c = await new Client().signup('Linker');
     const linked = await c.json('/api/words', { term: 'went', translation: 'đã đi', status: 3, parent: 'Go' });
     assert.deepEqual(linked.body.parent, { t: '', s: 3 }, 'base word created and returned');
-    const rows = () => sql(`SELECT term, status, parent FROM saved_words w JOIN users u ON u.id = w.user_id WHERE u.email = '${c.email}' ORDER BY term`);
+    const rows = () => sql(`SELECT term, status, parent FROM words w JOIN users u ON u.id = w.user_id WHERE u.email = '${c.email}' ORDER BY term`);
     assert.deepEqual(rows().map((r) => [r.term, r.status, r.parent]), [['go', 3, ''], ['went', 3, 'go']]);
     assert.equal((await c.json('/api/words', { term: 'went', status: 4 })).body.parent, null, 'parent omitted: link kept');
     assert.equal(rows()[1].parent, 'go');
@@ -485,7 +485,7 @@ describe('security', { concurrency: false }, () => {
     assert.equal(six.status, 400);
     const ok = await alice.req('/api/words', { json: { term: "it's up to you", status: 1, sentence: "Well, it's up to you." } });
     assert.equal(ok.status, 200);
-    assert.equal(sql(`SELECT sentence FROM saved_words WHERE user_id = ${alice.id()} AND term = 'it''s up to you'`)[0].sentence, "Well, it's up to you.");
+    assert.equal(sql(`SELECT sentence FROM words WHERE user_id = ${alice.id()} AND term = 'it''s up to you'`)[0].sentence, "Well, it's up to you.");
     assert.match(await alice.text('/review'), /Well, it&#39;s up to you\.|Well, it's up to you\./);
   });
 
@@ -513,6 +513,104 @@ describe('security', { concurrency: false }, () => {
     await bob.req('/texts/edit', { form: { title: `Own level ${RUN}`, body: 'My text.', level: '2', category: 'sport', action: 'save' } });
     const row = sql(`SELECT level, category, visibility FROM texts WHERE owner_id = ${bob.id()} AND title = 'Own level ${RUN}'`)[0];
     assert.deepEqual([row.level, row.category, row.visibility], [2, 'Sport', 'private']);
+  });
+
+  // ---- languages (2.0) ----
+
+  const settings = { ui_lang: 'en', text_size: 'medium', speech_rate: 'normal', daily_goal: '20', theme: 'light' };
+  const addText = async (c: Client, title: string, body: string, lang: string, extra: Record<string, string> = {}) =>
+    Number(location(await c.req('/texts/edit', { form: { title, body, lang, action: 'save', ...extra } })).split('/').pop());
+  const wordsOf = (c: Client) => sql(`SELECT lang, term, status FROM words WHERE user_id = ${c.id()} ORDER BY lang, term`).map((r) => `${r.lang}:${r.term}:${r.status}`);
+
+  test('N1 a word saved in one language never shows, changes or goes in another', { skip: !up && 'dev server not running' }, async () => {
+    const c = await new Client().signup('Polyglot');
+    const texts = { en: await addText(c, `En ${RUN}`, 'We had air.', 'en'), id: await addText(c, `Id ${RUN}`, 'Air itu dingin.', 'id') };
+    await c.json('/api/words', { lang: 'id', term: 'air', translation: `water${RUN}`, status: 1 });
+    assert.ok(!(await c.text('/words')).includes(`water${RUN}`), 'not in the English list');
+    assert.ok(!(await c.text('/review')).includes(`water${RUN}`), 'not in the English flashcards');
+    assert.ok(!(await c.text(`/read/${texts.en}`)).includes(`water${RUN}`), 'not in an English text');
+    assert.ok((await c.text(`/read/${texts.id}`)).includes(`water${RUN}`), 'in an Indonesian text, whatever is being learned');
+    await c.json('/api/words', { term: 'air', translation: `sky${RUN}`, status: 3 }); // no language: a page opened before 2.0
+    assert.deepEqual(wordsOf(c), ['en:air:3', 'id:air:1']);
+    assert.equal((await c.json('/api/review', { lang: 'en', term: 'air', correct: true })).status, 409, 'the English card is not due');
+    assert.equal((await c.json('/api/review', { lang: 'id', term: 'air', correct: true })).body.status, 2);
+    await c.req('/account', { form: { ...settings, learning: 'id', meaning: 'en' } });
+    const list = await c.text('/words');
+    assert.ok(list.includes(`water${RUN}`) && !list.includes(`sky${RUN}`), 'the list follows the language');
+    await c.req('/api/words?lang=id&term=air', { method: 'DELETE' });
+    assert.deepEqual(wordsOf(c), ['en:air:3']);
+    await c.json('/api/words', { lang: 'id', term: 'minum', status: 1 });
+    await c.req('/words', { form: { lang: 'id', term: 'minum' } });
+    assert.deepEqual(wordsOf(c), ['en:air:3'], 'removed from the word list page');
+    for (const bad of ['xx', 'toString', '']) {
+      assert.equal((await c.json('/api/words', { lang: bad, term: 'air', status: 1 })).status, 400);
+      assert.equal((await c.json('/api/review', { lang: bad, term: 'air', correct: true })).status, 400);
+      assert.equal((await c.req(`/api/words?lang=${bad}&term=air`, { method: 'DELETE' })).status, 400);
+      assert.equal((await c.req(`/api/translate?lang=${bad}&q=air`)).status, 400);
+    }
+  });
+
+  test('N2 the library shows the language being learned; switching keeps everything', { skip: !up && 'dev server not running' }, async () => {
+    const c = await new Client().signup('Switcher');
+    const vi = await addText(c, `Vi ${RUN}`, 'Tôi là học sinh.', 'vi');
+    const shows = async (id: number) => (await c.text('/')).includes(`href="/read/${id}"`);
+    assert.deepEqual([await shows(1), await shows(vi)], [true, false]);
+    await c.req('/account', { form: { ...settings, learning: 'vi', meaning: 'vi' } });
+    assert.deepEqual([await shows(1), await shows(vi)], [false, true]);
+    assert.deepEqual({ ...sql(`SELECT learning, meaning FROM users WHERE id = ${c.id()}`)[0] }, { learning: 'vi', meaning: 'en' }, 'meanings never in the same language');
+    assert.match(await c.text(`/read/${vi}`), /data-term="học sinh"/, 'a compound is one word');
+    await c.req('/account', { form: { ...settings, learning: 'xx' } });
+    await c.req('/account', { form: settings }); // a settings page opened before 2.0
+    assert.equal(sql(`SELECT learning FROM users WHERE id = ${c.id()}`)[0].learning, 'vi');
+    await c.req('/account', { form: { ...settings, learning: 'en' } });
+    assert.deepEqual([await shows(1), await shows(vi)], [true, false]);
+  });
+
+  test("N3 a class has one language: joining switches the student once, and it counts only that language's words", { skip: !up && 'dev server not running' }, async () => {
+    const k = Number(location(await admin.req('/admin', { form: { name: `Class ${RUN}`, lang: 'vi' } })).split('/').pop());
+    const code = (await admin.text(`/admin/classes/${k}`)).match(/<code[^>]*>([A-Z0-9]{6})</)![1];
+    const learning = (c: Client) => sql(`SELECT learning FROM users WHERE id = ${c.id()}`)[0].learning;
+    const atSignup = await new Client().signup('Newcomer', { code, learning: 'id' });
+    assert.equal(learning(atSignup), 'vi', 'the class decides');
+    const later = await new Client().signup('Latecomer');
+    assert.equal(learning(later), 'en');
+    const joined = await (await later.req('/account?join', { form: { code } })).text();
+    assert.match(joined, /name="learning" value="vi" checked/, 'the form below shows the new language');
+    assert.equal(learning(later), 'vi');
+    await later.req('/account', { form: { ...settings, learning: 'en' } });
+    await later.req('/account?join', { form: { code } });
+    assert.equal(learning(later), 'en', 'joining again changes nothing');
+    const added = await new Client().signup('Added');
+    await admin.req(`/admin/classes/${k}`, { form: { action: 'add', email: added.email } });
+    assert.equal(learning(added), 'vi', 'also when the teacher adds them');
+    await later.json('/api/words', { lang: 'en', term: 'one', status: 99 });
+    await later.json('/api/words', { lang: 'vi', term: 'một', status: 99 });
+    await later.json('/api/words', { lang: 'vi', term: 'hai', status: 99 });
+    assert.match(await admin.text(`/admin/classes/${k}`), /<b[^>]*>2<\/b> (known words|từ đã biết|kata dikuasai)/);
+    await admin.req(`/admin/classes/${k}`, { form: { action: 'lang', lang: 'en' } });
+    assert.match(await admin.text(`/admin/classes/${k}`), /<b[^>]*>1<\/b> (known words|từ đã biết|kata dikuasai)/);
+  });
+
+  test("N4 another language's class does not limit the library", { skip: !up && 'dev server not running' }, async () => {
+    const k = Number(location(await admin.req('/admin', { form: { name: `Class ${RUN}`, lang: 'vi' } })).split('/').pop());
+    const code = (await admin.text(`/admin/classes/${k}`)).match(/<code[^>]*>([A-Z0-9]{6})</)![1];
+    await admin.req(`/admin/classes/${k}`, { form: { action: 'cats', cat: 'Kids' } });
+    const c = await new Client().signup('Both', { code });
+    const other = sql(`SELECT id FROM texts WHERE category = 'World' AND owner_id IS NULL LIMIT 1`)[0].id;
+    await c.req('/account', { form: { ...settings, learning: 'en' } });
+    assert.ok((await c.text('/')).includes(`href="/read/${other}"`));
+  });
+
+  test('N5 meanings are cached per pair of languages; English ones from 1.5 are still used', { skip: !up && 'dev server not running' }, async () => {
+    const c = await new Client().signup('Looker');
+    const word = `zz${RUN}`;
+    sql(`INSERT INTO translation_cache (term, vi) VALUES ('${word}', 'cũ');
+      INSERT INTO meanings (lang, target, term, meaning) VALUES ('id', 'vi', '${word}', 'id-vi'), ('id', 'en', '${word}', 'id-en'), ('en', 'id', '${word}', 'en-id')`);
+    const look = async (lang: string) => (await (await c.req(`/api/translate?lang=${lang}&q=${word}`)).json()).vi;
+    assert.deepEqual([await look('en'), await look('id')], ['cũ', 'id-vi']);
+    await c.req('/account', { form: { ...settings, learning: 'en', meaning: 'id' } });
+    assert.deepEqual([await look('en'), await look('id')], ['en-id', 'id-en'], 'Indonesian words cannot have Indonesian meanings');
+    sql(`DELETE FROM translation_cache WHERE term = '${word}'; DELETE FROM meanings WHERE term = '${word}'`);
   });
 
   after(() => {

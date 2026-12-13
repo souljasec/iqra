@@ -11,15 +11,16 @@ if (!GAMES.includes(game)) return Astro.redirect('/words');
 
 // A random sample of the user's saved words, never ignored ones; pickGameWords makes the round.
 const { results: saved } = await env.DB.prepare(
-  `SELECT term, translation, sentence FROM saved_words WHERE user_id = ? AND ${statusSql().notIgnored} ORDER BY random() LIMIT 80`,
+  `SELECT term, translation, sentence FROM words WHERE user_id = ? AND lang = ? AND ${statusSql().notIgnored} ORDER BY random() LIMIT 80`,
 )
-  .bind(user.id)
+  .bind(user.id, user.learning)
   .all<{ term: string; translation: string; sentence: string }>();
 const words = pickGameWords(saved, game);
 const config = {
   game,
   words,
   rate: user.speech_rate,
+  lang: user.learning,
   i18n: { win: t('games.win'), lose: t('games.lose'), loseHint: t('games.loseHint'), capped: t('games.capped'), lives: t('games.lives') },
 };
 ---
@@ -44,12 +45,12 @@ const config = {
         <>
           <div id="play" class="play">
             <h1 class="g-title">{t(`games.${game}`)}</h1>
-            <p class="g-help">{t(`games.${game}Help`)}</p>
+            <p class="g-help">{t(`games.${game}Help`, { lang: t(`lang.${user.learning}`) })}</p>
             <p id="combo" class="combo" aria-live="polite"></p>
             {
               game === 'match' ? (
                 <div class="board">
-                  <div class="col" id="left" lang="en"></div>
+                  <div class="col" id="left" lang={user.learning}></div>
                   <div class="col" id="right"></div>
                 </div>
               ) : (
@@ -57,10 +58,10 @@ const config = {
                   {game === 'listen' ? (
                     <div class="prompt">
                       <button id="hear" class="hear" aria-label={t('read.listen')}>🔊</button>
-                      <p id="reveal" class="reveal" lang="en" aria-live="polite"></p>
+                      <p id="reveal" class="reveal" lang={user.learning} aria-live="polite"></p>
                     </div>
                   ) : (
-                    <p id="sentence" class="prompt sentence" lang="en" aria-live="polite"></p>
+                    <p id="sentence" class="prompt sentence" lang={user.learning} aria-live="polite"></p>
                   )}
                   <div id="choices" class:list={['choices', { en: game === 'fill' }]}></div>
                 </div>
@@ -142,7 +143,8 @@ const config = {
 </style>
 
 <script>
-  import { pickVoice } from '../../scripts/voice.ts';
+  import type { Learn } from '../../lib/languages.ts';
+  import { speak } from '../../scripts/voice.ts';
   import { brand } from '../../brand/brand';
   import { xpFeedback } from '../../scripts/celebrate.ts';
   import { sound, buzz, vibrate } from '../../scripts/game.ts';
@@ -153,6 +155,7 @@ const config = {
     game: 'match' | 'listen' | 'fill';
     words: Word[];
     rate: number;
+    lang: Learn;
     i18n: Record<'win' | 'lose' | 'loseHint' | 'capped' | 'lives', string>;
   };
   const $ = (id: string) => document.getElementById(id)!;
@@ -175,15 +178,7 @@ const config = {
   showMute();
 
   const say = (text: string, always = false) => {
-    const s = window.speechSynthesis;
-    if ((muted && !always) || !s) return;
-    const u = new SpeechSynthesisUtterance(text);
-    u.lang = 'en-US';
-    u.rate = config.rate;
-    const v = pickVoice();
-    if (v) u.voice = v;
-    s.cancel();
-    s.speak(u);
+    if (!muted || always) speak(text, config.lang, config.rate);
   };
 
   // ---- the shared game screen: lives, combo, progress, end ----

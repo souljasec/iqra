@@ -2,14 +2,15 @@
 import { env } from 'cloudflare:workers';
 import App from '../../layouts/App.astro';
 import AdminNav from '../../components/AdminNav.astro';
+import { language, type Learn } from '../../lib/languages.ts';
 
 const { t } = Astro.locals;
 const { results: texts } = await env.DB.prepare(
-  `SELECT t.id, t.title, t.visibility, t.category,
+  `SELECT t.id, t.title, t.visibility, t.category, t.lang,
      (SELECT group_concat(c.name, ', ') FROM text_classes tc JOIN classes c ON c.id = tc.class_id WHERE tc.text_id = t.id) AS classes,
      (SELECT count(*) FROM progress p WHERE p.text_id = t.id AND p.finished_at IS NOT NULL) AS finished
-   FROM texts t WHERE t.owner_id IS NULL ORDER BY t.category, t.id`,
-).all<{ id: number; title: string; visibility: string; category: string; classes: string | null; finished: number }>();
+   FROM texts t WHERE t.owner_id IS NULL ORDER BY t.lang, t.category, t.id`,
+).all<{ id: number; title: string; visibility: string; category: string; lang: Learn; classes: string | null; finished: number }>();
 ---
 
 <App title={t('tab.admin')}>
@@ -25,7 +26,7 @@ const { results: texts } = await env.DB.prepare(
           <a href={`/texts/edit?id=${x.id}`}>
             <span class="title">{x.title}</span>
             <span class="meta">
-              {x.category && `${x.category} · `}{x.visibility === 'classes' ? x.classes : t('texts.vis.all')} · {x.finished} {t('admin.finished')}
+              {language(x.lang).name} · {x.category && `${x.category} · `}{x.visibility === 'classes' ? x.classes : t('texts.vis.all')} · {x.finished} {t('admin.finished')}
             </span>
           </a>
         </li>

@@ -2,6 +2,7 @@
 import { env } from 'cloudflare:workers';
 import App from '../../../layouts/App.astro';
 import { fmtDate, student } from '../../../lib/admin.ts';
+import { joinClass } from '../../../lib/classes.ts';
 import { hashPassword, randomToken } from '../../../lib/crypto.ts';
 import { streakFrom, weekStart } from '../../../lib/xp-dates.ts';
 import { activeDays } from '../../../lib/xp.ts';
@@ -24,10 +25,7 @@ if (Astro.request.method === 'POST') {
       env.DB.prepare('DELETE FROM sessions WHERE user_id = ?').bind(id),
     ]);
   } else if (action === 'join') {
-    // INSERT … SELECT: an unknown class id inserts nothing instead of failing the foreign key.
-    await env.DB.prepare('INSERT OR IGNORE INTO class_members (class_id, user_id) SELECT id, ? FROM classes WHERE id = ?')
-      .bind(id, Number(f.get('class')))
-      .run();
+    await env.DB.batch(joinClass(Number(f.get('class')), id));
   } else if (action === 'leave') {
     await env.DB.prepare('DELETE FROM class_members WHERE class_id = ? AND user_id = ?').bind(Number(f.get('class')), id).run();
   } else if (action === 'role' && !isMe) {

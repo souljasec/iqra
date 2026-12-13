@@ -4,18 +4,21 @@ import App from '../layouts/App.astro';
 import LangSwitch from '../components/LangSwitch.astro';
 import { createSession, rateLimited } from '../lib/auth.ts';
 import { hashPassword } from '../lib/crypto.ts';
+import { LEARN, langOr, language, type Learn } from '../lib/languages.ts';
+import { firstStudy } from '../lib/prefs.ts';
 
 if (Astro.locals.user) return Astro.redirect('/');
 const { t, lang } = Astro.locals;
 
 let error = '';
-const v = { name: '', email: '', code: '' };
+const v = { name: '', email: '', code: '', learning: 'en' as Learn };
 
 if (Astro.request.method === 'POST') {
   const f = await Astro.request.formData();
   v.name = String(f.get('name') ?? '').trim().slice(0, 80);
   v.email = String(f.get('email') ?? '').trim().toLowerCase().slice(0, 200);
   v.code = String(f.get('code') ?? '').trim().toUpperCase().replace(/^LOP-/, '');
+  v.learning = langOr(f.get('learning'), v.learning);
   const password = String(f.get('password') ?? '');
 
   if (await rateLimited(Astro.request, `signup:${v.email}`)) error = t('rateLimited');
@@ -24,11 +27,10 @@ if (Astro.request.method === 'POST') {
   else if (password.length < 8 || password.length > 200) error = t('signup.errPassword');
   else if (!f.get('consent')) error = t('signup.errConsent');
 
-  let classId: number | null = null;
+  let cls: { id: number; lang: Learn } | null = null;
   if (!error && v.code) {
-    const c = await env.DB.prepare('SELECT id FROM classes WHERE join_code = ?').bind(v.code).first<{ id: number }>();
-    if (!c) error = t('signup.errCode');
-    else classId = c.id;
+    cls = await env.DB.prepare('SELECT id, lang FROM classes WHERE join_code = ?').bind(v.code).first<{ id: number; lang: Learn }>();
+    if (!cls) error = t('signup.errCode');
   }
 
   if (!error) {
@@ -42,12 +44,13 @@ if (Astro.request.method === 'POST') {
     // One batch (one transaction), so an account never exists without its class. The membership
     // matches this request's salted hash, so a sign-up that lost the race adds nobody.
     const hash = await hashPassword(password);
+    const study = firstStudy(cls?.lang ?? v.learning, lang); // a class decides the language
     const [created] = await env.DB.batch<{ id: number }>([
-      env.DB.prepare('INSERT OR IGNORE INTO users (email, name, password_hash, ui_lang) VALUES (?, ?, ?, ?) RETURNING id')
-        .bind(v.email, v.name, hash, lang),
-      ...(classId
+      env.DB.prepare('INSERT OR IGNORE INTO users (email, name, password_hash, ui_lang, learning, meaning) VALUES (?, ?, ?, ?, ?, ?) RETURNING id')
+        .bind(v.email, v.name, hash, lang, study.learning, study.meaning),
+      ...(cls
         ? [env.DB.prepare('INSERT INTO class_members (class_id, user_id) SELECT ?, id FROM users WHERE email = ? AND password_hash = ?')
-            .bind(classId, v.email, hash)]
+            .bind(cls.id, v.email, hash)]
         : []),
     ]);
     const user = created.results[0];
@@ -68,6 +71,10 @@ if (Astro.request.method === 'POST') {
     <label>Email <input type="email" name="email" value={v.email} autocomplete="email" inputmode="email" required /></label>
     <label>{t('signup.password')} <input type="password" name="password" autocomplete="new-password" minlength="8" required />
       <span class="hint">{t('signup.passwordHint')}</span></label>
+    <label>{t('settings.learning')}
+      <select name="learning">
+        {LEARN.map((l) => <option value={l} selected={v.learning === l} lang={l}>{language(l).name}</option>)}
+      </select></label>
     <label>{t('signup.code')} <input type="text" name="code" value={v.code} autocapitalize="characters" autocomplete="off" />
       <span class="hint">{t('signup.codeHint')}</span></label>
     <label class="check"><input type="checkbox" name="consent" required />

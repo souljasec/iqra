@@ -5,6 +5,7 @@ import Icon from '../components/Icon.astro';
 import { termCounts } from '../lib/texts.ts';
 import { INTL } from '../lib/i18n.ts';
 import { TIME_ZONE } from '../lib/xp-dates.ts';
+import { langOr } from '../lib/languages.ts';
 import { statusSql } from '../lib/terms.ts';
 
 const { t } = Astro.locals;
@@ -12,8 +13,8 @@ const user = Astro.locals.user!;
 
 if (Astro.request.method === 'POST') {
   const f = await Astro.request.formData();
-  await env.DB.prepare('DELETE FROM saved_words WHERE user_id = ? AND term = ?')
-    .bind(user.id, String(f.get('term') ?? ''))
+  await env.DB.prepare('DELETE FROM words WHERE user_id = ? AND lang = ? AND term = ?')
+    .bind(user.id, langOr(f.get('lang'), user.learning), String(f.get('term') ?? ''))
     .run();
   return Astro.redirect('/words');
 }
@@ -21,16 +22,16 @@ if (Astro.request.method === 'POST') {
 // Learning terms, newest level first, like Lute's term list filtered to "learning".
 const [{ results: words }, counts] = await Promise.all([
   env.DB.prepare(
-    `SELECT term, translation, status, parent FROM saved_words WHERE user_id = ? AND ${statusSql().learning} ORDER BY status, created_at DESC`,
+    `SELECT term, translation, status, parent FROM words WHERE user_id = ? AND lang = ? AND ${statusSql().learning} ORDER BY status, created_at DESC`,
   )
-    .bind(user.id)
+    .bind(user.id, user.learning)
     .all<{ term: string; translation: string; status: number; parent: string }>(),
   termCounts(user),
 ]);
 // When nothing is due, say when the next card is (flashcards should never be hard to find).
 const next = (counts.due ?? 0) > 0 ? null : await env.DB.prepare(
-  `SELECT min(due_at) AS at FROM saved_words WHERE user_id = ? AND ${statusSql().learning}`,
-).bind(user.id).first<{ at: number | null }>();
+  `SELECT min(due_at) AS at FROM words WHERE user_id = ? AND lang = ? AND ${statusSql().learning}`,
+).bind(user.id, user.learning).first<{ at: number | null }>();
 const nextLabel = next?.at
   ? new Intl.DateTimeFormat(INTL[Astro.locals.lang], { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: TIME_ZONE }).format(next.at * 1000)
   : null;
@@ -70,17 +71,18 @@ const nextLabel = next?.at
     }
   </section>
   {words.length === 0 && <p class="muted">{t('words.empty')}</p>}
-  <ul class="words" data-rate={user.speech_rate}>
+  <ul class="words" data-rate={user.speech_rate} data-lang={user.learning}>
     {
       words.map((w) => (
         <li class="card">
           <span class={`lvl st${w.status}`} title={`${t('st.learning')} ${w.status}`}>{w.status}</span>
           <div class="pair">
-            <span class="term" lang="en">{w.term}{w.parent && <span class="par"> → {w.parent}</span>}</span>
+            <span class="term" lang={user.learning}>{w.term}{w.parent && <span class="par"> → {w.parent}</span>}</span>
             {w.translation && <span class="vi">{w.translation}</span>}
           </div>
           <button class="icon-btn small say" data-say={w.term} aria-label={t('read.listen')}><Icon name="speaker" size={18} /></button>
           <form method="post">
+            <input type="hidden" name="lang" value={user.learning} />
             <input type="hidden" name="term" value={w.term} />
             <button class="del" aria-label={`${t('words.delete')} ${w.term}`}><Icon name="close" size={18} /></button>
           </form>
@@ -110,19 +112,10 @@ const nextLabel = next?.at
 </style>
 
 <script>
-  import { pickVoice } from '../scripts/voice.ts';
-  const rate = Number(document.querySelector<HTMLElement>('.words')?.dataset.rate ?? 0.9);
+  import type { Learn } from '../lib/languages.ts';
+  import { speak } from '../scripts/voice.ts';
+  const { rate, lang } = document.querySelector<HTMLElement>('.words')!.dataset;
   document.querySelectorAll<HTMLButtonElement>('.say').forEach((b) =>
-    b.addEventListener('click', () => {
-      const s = window.speechSynthesis;
-      if (!s) return;
-      const u = new SpeechSynthesisUtterance(b.dataset.say!);
-      u.lang = 'en-US';
-      u.rate = rate;
-      const v = pickVoice();
-      if (v) u.voice = v;
-      s.cancel();
-      s.speak(u);
-    }),
+    b.addEventListener('click', () => speak(b.dataset.say!, lang as Learn, Number(rate))),
   );
 </script>

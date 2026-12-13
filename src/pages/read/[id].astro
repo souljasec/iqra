@@ -3,6 +3,8 @@ import App from '../../layouts/App.astro';
 import Icon from '../../components/Icon.astro';
 import { getProgress, getText, markOpened, termsFor } from '../../lib/texts.ts';
 import { canEdit } from '../../lib/text-policy.ts';
+import { compoundsOf } from '../../lib/compounds.ts';
+import { meaningLang } from '../../lib/languages.ts';
 import { findPhrases, parse, termOf, wordsOf, type Token } from '../../lib/tokenize.ts';
 import { IGNORED, KNOWN, LEARNING, statusClass } from '../../lib/terms.ts';
 
@@ -12,14 +14,16 @@ const text = await getText(user, Number(Astro.params.id));
 if (!text) return new Response(t('read.notFound'), { status: 404 });
 await markOpened(user, text.id);
 
-const paras = parse(text.body);
-const [terms, progress] = await Promise.all([termsFor(user, wordsOf(paras)), getProgress(user, text.id)]);
+const paras = parse(text.body, text.lang);
+const [terms, progress] = await Promise.all([termsFor(user, text.lang, wordsOf(paras)), getProgress(user, text.id)]);
 const finished = !!progress?.finished_at;
-const phrases = new Set(Object.keys(terms).filter((k) => k.includes(' ')));
+const meaning = meaningLang(text.lang, user.meaning);
+// Saved phrases, and the language's multi-part words (saved or not), are shown and tapped as one.
+const phrases = new Set([...compoundsOf(text.lang), ...Object.keys(terms).filter((k) => k.includes(' '))]);
 
 const cls = (term: string) => statusClass(terms[term]?.s);
 
-// A sentence becomes a list of items: single tokens, or a saved phrase holding its tokens.
+// A sentence becomes a list of items: single tokens, or a phrase holding its tokens.
 type Item = { tok: Token } | { phrase: string; toks: Token[] };
 const items = (sentence: Token[]): Item[] => {
   const out: Item[] = [];
@@ -36,6 +40,8 @@ const items = (sentence: Token[]): Item[] => {
 const config = {
   rate: user.speech_rate,
   textId: text.id,
+  lang: text.lang,
+  meaning,
   terms,
   i18n: {
     failed: t('read.failed'),
@@ -62,7 +68,7 @@ const config = {
   </span>
   </div>
 
-  <article id="text" lang="en">
+  <article id="text" lang={text.lang}>
     {
       paras.map((para) => (
         <p>
@@ -105,9 +111,9 @@ const config = {
       <button class="close" data-close aria-label={t('read.close')}><Icon name="close" /></button>
       <div class="head">
         <button id="say" class="icon-btn" aria-label={t('read.listen')}><Icon name="speaker" /></button>
-        <span id="term" lang="en"></span>
+        <span id="term" lang={text.lang}></span>
       </div>
-      <p id="vi" class="vi" aria-live="polite"></p>
+      <p id="vi" class="vi" lang={meaning} aria-live="polite"></p>
       <p id="alts" class="alts"></p>
 
       <div id="status-box" hidden>
@@ -127,7 +133,7 @@ const config = {
       <div id="parent-box" hidden>
         <p id="parent-linked" class="parent-linked" hidden>
           <span class="eyebrow">{t('parent.label')}</span>
-          <span id="parent-text" lang="en"></span>
+          <span id="parent-text" lang={text.lang}></span>
           <button id="parent-unlink" class="link">{t('parent.unlink')}</button>
         </p>
         <div id="parent-pick" class="parent-pick" hidden>
@@ -135,7 +141,7 @@ const config = {
           <span id="parent-chips"></span>
           <button id="parent-other" class="link">{t('parent.other')}</button>
           <form id="parent-form" hidden>
-            <input id="parent-input" type="text" lang="en" autocapitalize="none" placeholder={t('parent.placeholder')} aria-label={t('parent.label')} />
+            <input id="parent-input" type="text" lang={text.lang} autocapitalize="none" placeholder={text.lang === 'en' ? t('parent.placeholder') : undefined} aria-label={t('parent.label')} />
             <button class="btn small">{t('parent.link')}</button>
           </form>
         </div>
@@ -249,8 +255,8 @@ const config = {
   #ex { margin-top: 1.25rem; padding-top: 1rem; border-top: 1px solid var(--rule); }
   #ex .eyebrow { margin-bottom: 0.75rem; }
   .exi { display: flex; gap: 0.75rem; margin-bottom: 1rem; align-items: flex-start; }
-  .en { font-size: 1.125rem; }
-  .en b { color: var(--indigo); }
+  .src { font-size: 1.125rem; }
+  .src b { color: var(--indigo); }
   .tr { color: var(--ink-mute); }
   .tw { border-radius: 3px; }
   .tw.now { background: var(--saffron); color: var(--on-saffron); }

@@ -1,31 +1,47 @@
 // Device voices. Speech is synthesised by the phone/laptop itself, so the available voices differ
-// per device; the student's choice is kept in this device's localStorage, not on the server.
+// per device; the student's choice per language is kept in this device's localStorage, not on the server.
 
 import { brand } from '../brand/brand';
-import { chooseVoice, sortEnglish } from '../lib/voices.ts';
+import { language, type Learn } from '../lib/languages.ts';
+import { chooseVoice, voicesFor } from '../lib/voices.ts';
 
-const KEY = `${brand.storagePrefix}.voice`;
+// English keeps the key it had before there were other languages, so saved choices stay.
+const key = (lang: Learn) => `${brand.storagePrefix}.voice${lang === 'en' ? '' : `.${lang}`}`;
 
-export function savedVoiceURI(): string {
+export function savedVoiceURI(lang: Learn): string {
   try {
-    return localStorage.getItem(KEY) ?? '';
+    return localStorage.getItem(key(lang)) ?? '';
   } catch {
     return ''; // private mode / blocked storage: fall back to automatic
   }
 }
 
-export function saveVoiceURI(uri: string) {
+export function saveVoiceURI(lang: Learn, uri: string) {
   try {
-    if (uri) localStorage.setItem(KEY, uri);
-    else localStorage.removeItem(KEY);
+    if (uri) localStorage.setItem(key(lang), uri);
+    else localStorage.removeItem(key(lang));
   } catch {}
 }
 
-/** English voices on this device, US first, offline before online. */
-export const englishVoices = (): SpeechSynthesisVoice[] => sortEnglish(window.speechSynthesis?.getVoices() ?? []);
+/** This device's voices for a language, preferred region first, offline before online. */
+export const deviceVoices = (lang: Learn): SpeechSynthesisVoice[] => voicesFor(window.speechSynthesis?.getVoices() ?? [], lang);
 
-/** The chosen voice if this device still has it, else the school default, else the device's best US voice. */
-export const pickVoice = () => chooseVoice(englishVoices(), savedVoiceURI());
+/** Speaks, replacing what is being spoken. `setup` may add event handlers before it starts. */
+export function speak(text: string, lang: Learn, rate: number, setup?: (u: SpeechSynthesisUtterance) => void) {
+  const s = window.speechSynthesis;
+  if (!s || !text) return;
+  // The chosen voice if this device still has it, else the app's default, else the device's best.
+  const v = chooseVoice(deviceVoices(lang), savedVoiceURI(lang), lang);
+  // Voices, but none for this language: silence is better than the wrong language's sounds.
+  if (!v && s.getVoices().length) return;
+  const u = new SpeechSynthesisUtterance(text);
+  u.lang = language(lang).speech;
+  u.rate = rate;
+  if (v) u.voice = v;
+  setup?.(u);
+  s.cancel();
+  s.speak(u);
+}
 
 /** Voices load asynchronously on some browsers (iOS, Chrome). */
 export function onVoices(cb: () => void) {

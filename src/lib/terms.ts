@@ -1,6 +1,8 @@
 // Word levels (Lute's statuses) and phrase size: the one place these numbers live.
 // Pure, so the reader script, pages, API and tests share it. Terms are defined in GLOSSARY.md.
 
+import { requestLang, type Learn } from './languages.ts';
+
 export const LEARNING = [1, 2, 3, 4, 5] as const; // 1 = just met … 5 = almost known
 export const IGNORED = 98; // names and the like: never coloured, never reviewed, no XP
 export const KNOWN = 99;
@@ -16,7 +18,7 @@ export const isStatus = (s: unknown): s is Status => isLearning(s) || s === IGNO
 /** Reader colour class: a word with no status is new (blue), learning levels are coloured, known and ignored are plain. */
 export const statusClass = (s: number | undefined) => (s === undefined ? 'st0' : isLearning(s) ? `st${s}` : '');
 
-/** SQL conditions on a saved_words status column. */
+/** SQL conditions on a words.status column. */
 export const statusSql = (col = 'status') => ({
   learning: `${col} BETWEEN ${LEARNING[0]} AND ${LEARNING.at(-1)}`,
   known: `${col} = ${KNOWN}`,
@@ -24,22 +26,24 @@ export const statusSql = (col = 'status') => ({
 });
 
 /** Text on one line: whitespace collapsed and trimmed, at most `max` characters. */
-const oneLine = (s: unknown, max: number) => String(s ?? '').replace(/\s+/g, ' ').trim().slice(0, max);
+const oneLine = (s: unknown, max: number) => String(s ?? '').normalize('NFC').replace(/\s+/g, ' ').trim().slice(0, max);
 
 /** A saved term's text: lowercased, whitespace collapsed, at most 200 characters. */
 export const cleanTerm = (s: unknown) => oneLine(s, Infinity).toLowerCase().slice(0, 200);
 
 /** What POST /api/words may set. parent: null leaves the link as is, '' unlinks. */
-export type TermInput = { term: string; translation: string; status: Status; parent: string | null; sentence: string };
+export type TermInput = { lang: Learn; term: string; translation: string; status: Status; parent: string | null; sentence: string };
 
-/** The term body as values to save, or null when the term is empty, the status unknown or the term its own parent. */
+/** The term body as values to save, or null when the term is empty, the language or status unknown or the term its own parent. */
 export function parseTermInput(input: unknown): TermInput | null {
   const b = (input && typeof input === 'object' ? input : {}) as Record<string, unknown>;
+  const lang = requestLang(b.lang);
   const term = cleanTerm(b.term);
   const status = Number(b.status ?? 1);
   const parent = b.parent === undefined ? null : cleanTerm(b.parent);
-  if (!term || !isStatus(status) || parent === term) return null;
+  if (!lang || !term || !isStatus(status) || parent === term) return null;
   return {
+    lang,
     term,
     translation: String(b.translation ?? '').trim().slice(0, 500), // may keep line breaks
     status,

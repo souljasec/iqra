@@ -5,13 +5,15 @@ import Icon from '../../../components/Icon.astro';
 import XpChart from '../../../components/XpChart.astro';
 import { classInsights } from '../../../lib/insights.ts';
 import { fmtDate } from '../../../lib/admin.ts';
+import { joinClass } from '../../../lib/classes.ts';
 import { tryJoinCodes } from '../../../lib/crypto.ts';
+import { LEARN, langOr, language, type Learn } from '../../../lib/languages.ts';
 
 const { t, lang } = Astro.locals;
 const id = Number(Astro.params.id);
-const cls = await env.DB.prepare('SELECT id, name, join_code FROM classes WHERE id = ?')
+const cls = await env.DB.prepare('SELECT id, name, lang, join_code FROM classes WHERE id = ?')
   .bind(id)
-  .first<{ id: number; name: string; join_code: string }>();
+  .first<{ id: number; name: string; lang: Learn; join_code: string }>();
 if (!cls) return Astro.redirect('/admin');
 
 let error = '';
@@ -21,6 +23,8 @@ if (Astro.request.method === 'POST') {
   if (action === 'rename') {
     const name = String(f.get('name') ?? '').trim().slice(0, 80);
     if (name) await env.DB.prepare('UPDATE classes SET name = ? WHERE id = ?').bind(name, id).run();
+  } else if (action === 'lang') {
+    await env.DB.prepare('UPDATE classes SET lang = ? WHERE id = ?').bind(langOr(f.get('lang'), cls.lang), id).run();
   } else if (action === 'code') {
     await tryJoinCodes(async (code) =>
       (await env.DB.prepare('UPDATE OR IGNORE classes SET join_code = ? WHERE id = ?').bind(code, id).run()).meta.changes ? true : null,
@@ -29,7 +33,7 @@ if (Astro.request.method === 'POST') {
     const email = String(f.get('email') ?? '').trim().toLowerCase();
     const u = await env.DB.prepare('SELECT id FROM users WHERE email = ?').bind(email).first<{ id: number }>();
     if (!u) error = t('admin.noStudent');
-    else await env.DB.prepare('INSERT OR IGNORE INTO class_members (class_id, user_id) VALUES (?, ?)').bind(id, u.id).run();
+    else await env.DB.batch(joinClass(id, u.id));
   } else if (action === 'remove') {
     await env.DB.prepare('DELETE FROM class_members WHERE class_id = ? AND user_id = ?').bind(id, Number(f.get('user'))).run();
   } else if (action === 'cats') {
@@ -46,9 +50,13 @@ if (Astro.request.method === 'POST') {
 }
 
 const fresh = (await env.DB.prepare('SELECT name, join_code FROM classes WHERE id = ?').bind(id).first<{ name: string; join_code: string }>())!;
-const { students, totals, days, topTexts } = await classInsights(id);
+const { students, totals, days, topTexts } = await classInsights(id, cls.lang);
 const attention = students.filter((s) => s.inactive);
-const allCats = (await env.DB.prepare("SELECT DISTINCT category FROM texts WHERE owner_id IS NULL AND visibility = 'all' AND category != '' ORDER BY category").all<{ category: string }>()).results.map((r) => r.category);
+// Categories of the class's language, plus any already ticked (its language may have changed since).
+const allCats = (await env.DB.prepare(
+  `SELECT category FROM texts WHERE owner_id IS NULL AND visibility = 'all' AND category != '' AND lang = ?
+   UNION SELECT category FROM class_categories WHERE class_id = ? ORDER BY category`,
+).bind(cls.lang, id).all<{ category: string }>()).results.map((r) => r.category);
 const picked = new Set((await env.DB.prepare('SELECT category FROM class_categories WHERE class_id = ?').bind(id).all<{ category: string }>()).results.map((r) => r.category));
 const topMax = Math.max(1, ...topTexts.map((x) => x.n));
 ---
@@ -153,7 +161,13 @@ const topMax = Math.max(1, ...topTexts.map((x) => x.n));
   </section>
 
   <details class="manage">
-    <summary>{t('admin.rename')} / {t('admin.deleteClass')}</summary>
+    <summary>{t('admin.rename')} / {t('admin.classLang')} / {t('admin.deleteClass')}</summary>
+    <form method="post" class="row">
+      <select name="lang" aria-label={t('admin.classLang')}>
+        {LEARN.map((l) => <option value={l} selected={cls.lang === l} lang={l}>{language(l).name}</option>)}
+      </select>
+      <button class="btn quiet" name="action" value="lang">{t('settings.save')}</button>
+    </form>
     <form method="post" class="row">
       <input type="text" name="name" value={fresh.name} aria-label={t('admin.className')} required maxlength="80" />
       <button class="btn quiet" name="action" value="rename">{t('admin.rename')}</button>
@@ -181,7 +195,7 @@ const topMax = Math.max(1, ...topTexts.map((x) => x.n));
 
   .sec { font-size: 1.0625rem; margin: 1.5rem 0 0.75rem; }
   .row { display: flex; gap: 0.5rem; margin-bottom: 0.75rem; }
-  .row input { flex: 1; min-width: 0; font: 400 1rem/1.4 var(--font-body); padding: 0.7rem 0.875rem; border: 1px solid var(--rule-strong); border-radius: var(--r); background: var(--surface); }
+  .row input, .row select { flex: 1; min-width: 0; font: 400 1rem/1.4 var(--font-body); padding: 0.7rem 0.875rem; border: 1px solid var(--rule-strong); border-radius: var(--r); background: var(--surface); color: var(--ink); }
   .row input:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
   .students { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.5rem; }
   .students li { display: flex; align-items: center; }

@@ -25,7 +25,7 @@ export async function getUser(cookies: AstroCookies, secure: boolean): Promise<U
   const id = await sha256(token);
   const now = Math.floor(Date.now() / 1000);
   const row = await env.DB.prepare(
-    `SELECT u.id, u.email, u.name, u.role, u.ui_lang, u.text_size, u.speech_rate, u.theme, s.expires_at, u.last_active_at
+    `SELECT u.id, u.email, u.name, u.role, u.ui_lang, u.text_size, u.speech_rate, u.theme, u.learning, u.meaning, s.expires_at, u.last_active_at
      FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.id = ? AND s.expires_at > ?`,
   )
     .bind(id, now)

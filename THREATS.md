@@ -102,7 +102,7 @@ Status: ✅ mitigated and tested · ⚠️ accepted risk (documented) · 🔧 fi
 
 | ID | Threat | Control | Status |
 |---|---|---|---|
-| T1 | Wrong or poisoned translations shared with everyone | Only the server writes the shared cache; phone fallbacks are never cached | ✅ |
+| T1 | Wrong or poisoned translations shared with everyone | Only the server writes the shared cache; phone fallbacks are never cached; entries are kept per pair of languages, and unknown language codes are refused (`requestLang`) | ✅ |
 | T2 | Google/MyMemory/Tatoeba see what students look up | Only the word is sent, no personal data; stated in the privacy policy | ⚠️ |
 | T3 | Unofficial translation endpoints stop working or rate-limit a school Wi-Fi | Fallback chain; move to an official API if it becomes a problem | ⚠️ |
 | O1 | Cloudflare deploy token leaks | Project-only token in git-ignored `.env`, scoped to Workers + D1 on your account; roll it if exposed | ✅ |
