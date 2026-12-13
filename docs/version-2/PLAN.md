@@ -106,6 +106,8 @@ Three settings. The first two offer all four languages; app language stays Engli
 
 - **Button:** the flag of the current language and a small arrow, no letters.
 - **Computer:** a click opens a small menu right under the button. No dimmed page, no pop-up in the middle. One click chooses and closes it; Esc or a click outside closes it.
+- **Easy to understand, like the pop-up was:** the menu is about 320 px wide with the heading "I'm learning". Each row is at least 56 px high, with a large flag, the language's name, the number of texts and words being learned, and a tick on the current one.
+- **Decided: menu, not pop-up, on computers.** Four languages fit at a glance, and the menu opens where the person clicked without covering the page.
 - **Phone:** the same list in the sheet from the bottom, which is easier to reach with a thumb.
 - Settings uses the same flags and names.
 - Flags are small drawn SVG files, because Windows does not show flag emoji. The name is always next to the flag in the list, and screen readers hear the name.
