@@ -1,6 +1,7 @@
 @import '../brand/tokens.css';
 
 * { box-sizing: border-box; }
+[hidden] { display: none !important; } /* also where a class sets display, like .btn */
 html { -webkit-text-size-adjust: 100%; touch-action: manipulation; }
 body {
   margin: 0;

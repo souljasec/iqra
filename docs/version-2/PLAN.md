@@ -244,7 +244,7 @@ Not planned: forum, tutor marketplace, payments, AI chat, speaking exercise.
 - Looked at in Chrome at phone and computer width; sound checked **by you on a real iPhone and Android phone**.
 
 **Order.** Each line needs your separate OK.
-1. Work on the `version-2` branch. Nothing is pushed until you say so.
+1. Work on the `iqra-2.0` branch.
 2. Push and release 2.0.0 upstream.
 3. No site of our own to update. The README explains how to host it and how to update from 1.5.
 
