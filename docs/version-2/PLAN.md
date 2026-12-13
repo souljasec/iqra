@@ -1,0 +1,203 @@
+# Plan: LuteLingoApp 2.0
+
+Status: **step 0 done: the look in `design-drafts.html` is approved for now (2026-12-13). Paused here; app code not started. Next: step 1.** Written 2026-12-13 against v1.5.0. Screen details and reasons are in `LingQ-deep-dive.md`.
+
+## 1. Goal
+
+One app where a student picks in Settings what they are learning (English, Vietnamese or Indonesian), with a clean LingQ-like design that feels finished on a phone.
+
+**Decided by you**
+
+| Question | Decision |
+|---|---|
+| One app | **LuteLingo only.** The two school copies are left alone, on version 1.5 |
+| Branding feature | **Legacy.** It stays in the code and keeps working as it does today, because it could be sold to other businesses later. No new work, design or testing for it |
+| Texts | I draft about 20 original beginner texts each in Vietnamese and Indonesian; a native speaker checks them |
+| Look | One look: LuteLingo |
+| Cards | One drawn cover per topic, original artwork |
+
+**Decided by me. Tell me if you disagree**
+
+1. The first release is languages, design, library, reader with player, and sentence mode. Word lists, statistics and the rest follow in 2.1 and 2.2.
+2. We copy LingQ's **layout and behaviour**, not its name, logo, icons, pictures, wording or texts.
+3. Word colours become LingQ-like: blue = new, yellow = learning, fading from level 1 to 5, none = known. Today's learning colours go from salmon to teal, so current students will notice.
+4. XP, daily goal, streak and leaderboard are shared across languages. Words, flashcards and texts are separate.
+5. Languages are shown by name, not by flag.
+6. All three languages are always offered. No setting to limit them.
+
+## 2. How languages work
+
+Three settings, each with three choices:
+
+| Setting | Meaning | For current students |
+|---|---|---|
+| **I'm learning** | texts, words, flashcards, games, voice | English |
+| **Meanings in** | language of translations | Vietnamese, as today |
+| **App language** | menus and buttons | unchanged |
+
+- "I'm learning" is also a chip at the top of the library (`EN ▾`). Switching reloads the library and never deletes anything.
+- Learning and meanings cannot be the same language. If they clash, meanings switch to English (or Vietnamese/Indonesian when learning English).
+- Meanings already saved stay as they are when "Meanings in" changes.
+- A class has one language. Its dashboard counts words in that language only.
+
+### What each language needs
+
+| | English | Vietnamese | Indonesian |
+|---|---|---|---|
+| Texts | 108 today | about 20 new | about 20 new |
+| Splitting words | works | **main difficulty**, see below | keep hyphenated words whole (*anak-anak*) |
+| Base word suggestions | works | not needed | off at first; linking by hand works |
+| Device voice | good | iPhone and Android expected; some computers have none | same |
+| Example sentences | Tatoeba | Tatoeba, fewer | Tatoeba, fewer |
+
+**Vietnamese words often have two or more parts** (*học sinh* = student). Tapping only *sinh* gives a wrong meaning. Plan: a checked list of common compound words, starting with every one used in our texts, so a tap selects the whole word. In pasted texts, unknown compounds are selected by sweeping, as phrases are today.
+
+**No voice on the device:** show a short message with how to install one, and hide the play button. Reading still works.
+
+## 3. Design
+
+### Phone
+
+```
+ Library                        Reader
+┌────────────────────────┐     ┌────────────────────────┐
+│ logo      ◔ 15/20  EN ▾│     │ ✕  ━━━━━───────  Aa  ☰*│
+│ [ Search texts      ⌕ ]│     │                        │
+│ Continue studying      │     │ text, large, calm,     │
+│ ┌────────────────────┐ │     │ generous line spacing  │
+│ │ cover              │ │     │                        │
+│ │ title · level      │ │     │ ▓ current sentence ▓   │
+│ │ ━━━━━━──── progress│ │     │                        │
+│ └────────────────────┘ │     │ text…                  │
+│ 5 words to review   ›  │     │                        │
+│ Kids          See all ›│     ├────────────────────────┤
+│ [card][card][card]→    │     │ ▶  4/12  0.9×   ▤ mode │
+│ Travel        See all ›│     └────────────────────────┘
+├────────────────────────┤       * word list: from 2.1
+│ Library  Words Settings│
+└────────────────────────┘
+```
+
+- **Library:** search, continue card, review card, then one sideways row per topic. "See all" opens a list with the level filter.
+- **Reader:** full screen, without the tab bar. Progress line on top; play, sentence position, speed and mode at the bottom.
+- **Word panel:** stays a bottom sheet. Level buttons stay visible while it scrolls. It covers the player while open.
+- **Sentence mode:** one sentence near the top, large ‹ › buttons, translate, play. Play reads that sentence and stops.
+- **`Aa` sheet:** text size, light/dim theme, word colour (yellow or green), font (standard or serif), and page width on computers. It replaces A− / A+.
+- **Settings:** groups Learning, Reading, Account. Learning comes first.
+
+### Computer
+Narrow icon bar on the left instead of bottom tabs; library in 2–3 columns; reader with the word panel on the right, as today; player under the text only.
+
+### Style
+- White background, light grey surfaces, rounded cards, soft borders, normal-case buttons (today: uppercase, 4 px corners, cream).
+- LuteLingo blue is used for buttons, progress and the active tab. Dim theme redrawn to match.
+- Fonts stay: both already support Vietnamese.
+- 13 topic covers as small SVG files, plus one plain cover for custom topics and students' own texts. They use LuteLingo's colours.
+- Quality bar: 44 px touch areas, text contrast at least 4.5:1, visible keyboard focus, loading and empty states, no movement when the device asks for less motion.
+
+### Gestures and motion
+Every gesture also has a button, so nothing depends on swiping.
+
+| Where | Gesture | Result |
+|---|---|---|
+| Sentence mode | swipe left / right | next / previous sentence |
+| Flashcards | tap, then swipe right / left | flip, then "I knew it" / "Again" |
+| My words | swipe a word right | marks it known, with Undo |
+| Word panel and other sheets | pull down | closes |
+
+- **Motion:** screens slide forward and back, the cover moves from the card into the text, word colours and the progress line change smoothly, buttons react to a press. 0.15–0.4 seconds each.
+- **Rules:** the left screen edge stays free for the phone's own back swipe. No movement when the device asks for less. Where the browser lacks screen transitions, pages simply change.
+- **No animation package.** Plain CSS and browser features. The real app has separate pages, so screen transitions use the browser's page-to-page version; this must be tried on a real iPhone and Android phone in step 2.
+
+**Branding files:** `src/brand/` and `public/brand/` stay where they are. We change only LuteLingo's own colours there and add no new branding options.
+
+## 4. Work for 2.0
+
+S = up to a day, M = a few days, L = a week or more. Rough estimates.
+
+| # | Step | Size | Done when |
+|---|---|---|---|
+| 0 | **Design check.** Clickable drafts of library, reader, word panel, sentence mode and settings: phone and computer, light and dim | M | **you approve the look** |
+| 1 | **Languages in the database and code** | L | all current tests pass; an English student sees no difference |
+| 2 | **Shared style and motion:** theme file, buttons, cards, sheets, navigation, covers, screen transitions | M | every page uses it, also login and teacher pages |
+| 3 | **Library and Settings:** new home, search, topic rows, language chip | M | switching language works on a phone without help |
+| 4 | **Reader and flashcards:** new frame, `Aa`, player with sentence highlight, sentence mode, swipes | L | a whole text plays, and every swipe works, on a real iPhone and Android phone |
+| 5 | **Texts:** 20 Vietnamese, 20 Indonesian, compound word list | M + checker's time | a native speaker has approved each text |
+| 6 | **Checks and release** | M | section 6 complete |
+
+Step 5 can run alongside steps 1–4. Languages come before the reader, because player, voice and translation all need to know the language.
+
+### Step 1 in detail
+
+| Table | Change |
+|---|---|
+| `texts`, `classes` | new `lang`, default `en` |
+| `users` | new `learning` (default `en`) and `meaning` (default: Vietnamese, from `locale.ts`) |
+| `words` (new) | replaces `saved_words`, with the language in the key. Same data, plus `note` for 2.1 |
+| `meanings` (new) | translation cache per pair of languages. The old cache is still read for English |
+
+- **Why a new words table:** one spelling can be a word in two languages, and the database cannot change a table's key in place. Copying keeps the README's rule: never drop or rewrite student data. `saved_words` stays untouched as a safety copy and is removed in a later release.
+- **During the update** the old version runs for a few minutes after the copy is made. Temporary database triggers pass on any words saved in that time.
+- **Going back to 1.5** needs a small tested script that copies new English words back.
+
+| Files | Change |
+|---|---|
+| `src/lib/languages.ts` (new, pure) | per language: letters, abbreviations, voice, Tatoeba code, hyphen and compound rules; rule for clashing languages |
+| `src/lib/tokenize.ts`, `voices.ts`, `lemma.ts` | take the language as a value; normalise pasted Vietnamese accents |
+| `src/pages/api/translate.ts`, `src/scripts/reader.ts` | translate between any two of the three |
+| `src/lib/texts.ts`, `insights.ts`, `admin.ts`, `api/words.ts`, `api/review.ts`, `words.astro`, `review.astro`, `play/[game].astro` | every word query includes the language |
+| `src/lib/i18n.ts`, `prefs.ts`, `src/brand/locale.ts` | all three app languages everywhere; texts that say "English" use the learned language's name |
+| `signup.astro`, `account.astro`, `texts/edit.astro`, `admin/classes/[id].astro` | language choice; joining a class sets the student's language to the class's |
+
+### Step 4 in detail
+As in `LingQ-deep-dive.md`, 4.1 and 4.2: `src/lib/player.ts` (pure, tested) holds the current sentence for both the player and sentence mode; `src/scripts/player.ts` runs the speech. One change: the reader hides the tab bar, so the player sits at the very bottom.
+
+## 5. After 2.0
+
+| Release | Contents |
+|---|---|
+| **2.1** | word notes; word list for a text; learning count and "% new words" on cards; statistics page with calendar |
+| **2.2** | "What do you like to read?" and daily goal after sign-up; reverse flashcards and cards per review; page mode for long texts; easy-reading font; printing; share to the app on Android |
+| **Later** | more languages (`ROADMAP.md`); real recordings; browser extension |
+
+Not planned: forum, tutor marketplace, payments, AI chat, speaking exercise.
+
+## 6. Checks and release
+
+**Tests**
+- Unit tests for each language: words, sentences, voice choice, compounds, clashing settings, player states.
+- e2e: a word saved in one language never shows in another; private texts stay private; old accounts keep every word, level and review date.
+- Migration test on an invented 1.5 database: counts before and after must match, including words saved during the update.
+- `npm test`, e2e, type check and `crapper src`, as in `CLAUDE.md`. Dev, build and tests run in Docker. No new packages are planned.
+- Looked at in Chrome at phone and computer width; sound checked **by you on a real iPhone and Android phone**.
+
+**Order.** Each line needs your separate OK.
+1. Work on a branch in LuteLingoApp. Nothing is pushed until you say so.
+2. Push and release 2.0.0 upstream.
+3. Put LuteLingo online, once you choose where (section 8).
+
+The school copies are not updated.
+
+Also updated: `README.md` (including the part on what teachers see, which is out of date), `ROADMAP.md`, `THREATS.md`, privacy page, screenshots.
+
+## 7. Risks
+
+| Risk | What we do |
+|---|---|
+| LingQ's own stories | LuteLingo has none, and none may be added. |
+| School copies get old | they receive nothing from 2.0. A serious security problem would still need a fix there; I would tell you first |
+| Student data lost in the update | nothing deleted, backup first, counts compared |
+| Free translation service refuses requests | more languages mean more new look-ups. Meanings for our own texts could be prepared in advance. Long term: the official service in the README |
+| Daily write limit of the free plan | copying words counts as writes. Matters only where a site already has many saved words |
+| Weak or missing voices | message with install steps; tested per language |
+| Wrong Vietnamese word splitting | checked compound list; sweeping still works |
+| Too big to finish | 2.0 stops at section 4. New ideas go to 2.1 or later |
+
+## 8. Still open
+
+Not needed to start the design check:
+
+1. **Where does LuteLingo go online?** Today the repo is public but not deployed anywhere. Needed for step 6.
+2. **Checkers:** who reads the Vietnamese and Indonesian texts? Needed for step 5.
+3. **Languages in class:** may students in an English class switch freely? I assume yes.
+4. **Covers:** one picture per topic, or 3–4 for big topics like Kids? Needed for step 2.
