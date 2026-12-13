@@ -30,7 +30,7 @@ const toks=(s,i)=>s.map((t,j)=>t.w?`<span class="wd ${kc(t.w)}" data-w="${i},${j
 const gloss=w=>GLOSS[S.learn][key(w)]?.[S.mean];
 /* screens */
 const langChip=()=>`<button class="chip" data-a="lang" aria-label="I'm learning ${EN[S.learn]}. Change">${S.learn.toUpperCase()}${ic('down',18)}</button>`;
-const head=()=>`<header class="hd"><span class="logo" role="img" aria-label="LuteLingo">${LOGOS[S.brand]}</span><button class="chip" data-a="goal" aria-label="${S.xp} of ${S.goal} XP today"><span class="ring" style="--v:${Math.min(100,S.xp/S.goal*100)}"></span>${S.xp}</button>${langChip()}</header>`;
+const head=()=>`<header class="hd"><span class="logo" role="img" aria-label="IQRA">${LOGOS[S.brand]}</span><button class="chip" data-a="goal" aria-label="${S.xp} of ${S.goal} XP today"><span class="ring" style="--v:${Math.min(100,S.xp/S.goal*100)}"></span>${S.xp}</button>${langChip()}</header>`;
 const card=x=>`<button class="card" data-open="${x.id}"><span class="pic">${cover(x)}${tick(x)}</span><b>${esc(x.t)}</b>${meta(x)}</button>`;
 const li=x=>`<button class="li" data-open="${x.id}"><span class="pic">${cover(x)}</span><span><b>${esc(x.t)}</b>${meta(x)}</span></button>`;
 const find=()=>`<div class="find"><label>${ic('find',21)}<input id="q" type="search" placeholder="Search texts" aria-label="Search texts" value="${esc(S.q)}" autocomplete="off"></label><button class="add" data-a="add" aria-label="Add your own text">${ic('plus')}</button></div>`;

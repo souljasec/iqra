@@ -95,7 +95,7 @@ Status: ✅ mitigated and tested · ⚠️ accepted risk (documented) · 🔧 fi
 | D1 | Translation API used as a free proxy | Login required; query ≤ 500 chars; only short terms cached | A1 | ✅ |
 | D2 | Storage abuse via own texts | ≤ 200 own texts per student, ≤ 20,000 characters each | D2 | 🔧 |
 | D3 | Admin form with an unknown class id crashes the page | Insert only if the class exists | D3 | 🔧 |
-| D4 | Free-plan quota exhausted (100k requests/day) | ~500 active students/day of headroom; upgrade to $5 plan | load test in README | ⚠️ |
+| D4 | Free-plan quota exhausted (100k requests/day) | ~500 active students/day of headroom; upgrade to $5 plan | load test in `docs/hosting.md` | ⚠️ |
 | D5 | Login CPU above the free plan's 10 ms | Tolerated today; $5 plan if "exceeded resources" errors appear | — | ⚠️ |
 
 ### Third parties and operations

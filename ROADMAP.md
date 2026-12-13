@@ -1,6 +1,6 @@
 # Roadmap
 
-What comes next, in order. Small fixes and the items in the README's "Known gaps" are not repeated here.
+What comes next, in order. Small fixes and the items in "Known gaps" in [docs/development.md](docs/development.md) are not repeated here.
 
 ## 1. Version 2.0 (in progress)
 

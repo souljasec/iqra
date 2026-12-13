@@ -1,4 +1,4 @@
-# Plan: IQRA 2.0 (before: LuteLingoApp)
+# Plan: IQRA 2.0
 
 Status: **steps 0, 1 and 2 done (2026-12-13), except trying the screen transitions on real phones. Next: step 3.** Notes are at the end of "Step 1 in detail" and in "Step 2, as built". Written 2026-12-13 against v1.5.0. Screen details and reasons are in `LingQ-deep-dive.md`.
 
@@ -10,7 +10,7 @@ One app where a student picks in Settings what they are learning (English, Vietn
 
 | Question | Decision |
 |---|---|
-| New name | **IQRA**, for the app and the repository (section 3, "New name"). The drafts and parts of this plan still say LuteLingo |
+| New name | **IQRA**, for the app and the repository (section 3, "New name"). |
 | One app | **IQRA only.** The two school copies are left alone, on version 1.5 |
 | Branding feature | **Legacy.** It stays in the code and keeps working as it does today, because it could be sold to other businesses later. No new work, design or testing for it |
 | Arabic | Added as a fourth language (section 2, "Arabic") |
@@ -119,9 +119,9 @@ Narrow icon bar on the left instead of bottom tabs; library in 2–3 columns; re
 
 ### Style
 - White background, light grey surfaces, rounded cards, soft borders, normal-case buttons (today: uppercase, 4 px corners, cream).
-- LuteLingo blue is used for buttons, progress and the active tab. Dim theme redrawn to match.
+- The brand blue is used for buttons, progress and the active tab. Dim theme redrawn to match.
 - Fonts stay: both already support Vietnamese.
-- 13 topic covers as small SVG files, plus one plain cover for custom topics and students' own texts. They use LuteLingo's colours.
+- 13 topic covers as small SVG files, plus one plain cover for custom topics and students' own texts. They use our colours.
 - Quality bar: 44 px touch areas, text contrast at least 4.5:1, visible keyboard focus, loading and empty states, no movement when the device asks for less motion.
 
 ### Gestures and motion
@@ -188,7 +188,7 @@ Step 6 can run alongside steps 1–5. Languages come before the reader, because 
 | `words` (new) | replaces `saved_words`, with the language in the key. Same data, plus `note` for 2.1 |
 | `meanings` (new) | translation cache per pair of languages. The old cache is still read for English |
 
-- **Why a new words table:** one spelling can be a word in two languages, and the database cannot change a table's key in place. Copying keeps the README's rule: never drop or rewrite student data. `saved_words` stays untouched as a safety copy and is removed in a later release.
+- **Why a new words table:** one spelling can be a word in two languages, and the database cannot change a table's key in place. Copying keeps the rule in `docs/hosting.md`: never drop or rewrite student data. `saved_words` stays untouched as a safety copy and is removed in a later release.
 - **During the update** the old version runs for a few minutes after the copy is made. Temporary database triggers pass on any words saved in that time.
 - **Going back to 1.5** needs a small tested script that copies new English words back.
 
@@ -244,9 +244,9 @@ Not planned: forum, tutor marketplace, payments, AI chat, speaking exercise.
 - Looked at in Chrome at phone and computer width; sound checked **by you on a real iPhone and Android phone**.
 
 **Order.** Each line needs your separate OK.
-1. Work on the `iqra-2.0` branch.
+1. Work on `main`.
 2. Push and release 2.0.0 upstream.
-3. No site of our own to update. The README explains how to host it and how to update from 1.5.
+3. No site of our own to update. `docs/hosting.md` explains how to host it and how to update from 1.5.
 
 The school copies are not updated.
 
@@ -256,10 +256,10 @@ Also updated: `README.md` (including the part on what teachers see, which is out
 
 | Risk | What we do |
 |---|---|
-| LingQ's own stories | LuteLingo has none, and none may be added. |
+| LingQ's own stories | IQRA has none, and none may be added. |
 | School copies get old | they receive nothing from 2.0. A serious security problem would still need a fix there; I would tell you first |
 | Student data lost in the update | nothing deleted, backup first, counts compared |
-| Free translation service refuses requests | more languages mean more new look-ups. Meanings for our own texts could be prepared in advance. Long term: the official service in the README |
+| Free translation service refuses requests | more languages mean more new look-ups. Meanings for our own texts could be prepared in advance. Long term: the official service in `docs/hosting.md` |
 | Daily write limit of the free plan | copying words counts as writes. Matters only where a site already has many saved words |
 | Weak or missing voices | message with install steps; tested per language |
 | Wrong Vietnamese word splitting | checked compound list; sweeping still works |
