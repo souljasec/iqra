@@ -1,19 +1,33 @@
 ---
-import { LANGS } from '../lib/i18n.ts';
+import Flag from './Flag.astro';
+import { LANGS, type Lang } from '../lib/i18n.ts';
 const { lang } = Astro.locals;
 const back = Astro.url.pathname;
 ---
 
-<nav class="langs" aria-label="Language">
-  {
-    Object.entries(LANGS).map(([code, name]) =>
-      code === lang ? <strong>{name}</strong> : <a href={`/lang?to=${code}&back=${back}`} lang={code}>{name}</a>,
-    )
-  }
-</nav>
+<!-- <details> opens and closes the menu without any script. -->
+<details class="langs">
+  <summary aria-label={`Language: ${LANGS[lang]}`}><Flag code={lang} /><span class="arrow" aria-hidden="true">▾</span></summary>
+  <ul>
+    {
+      (Object.entries(LANGS) as [Lang, string][]).map(([code, name]) => (
+        <li>
+          <a href={`/lang?to=${code}&back=${back}`} lang={code} aria-current={code === lang ? 'true' : undefined}>
+            <Flag code={code} /> <span>{name}</span> {code === lang && <b aria-hidden="true">✓</b>}
+          </a>
+        </li>
+      ))
+    }
+  </ul>
+</details>
 
 <style>
-  .langs { display: flex; gap: 1rem; justify-content: center; margin-top: 2rem; font-size: 0.9375rem; }
-  .langs a, .langs strong { min-height: 44px; display: inline-flex; align-items: center; }
-  .langs strong { color: var(--ink-mute); font-weight: 500; }
+  .langs { position: relative; width: max-content; margin: 2rem auto 0; }
+  summary { list-style: none; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 0.4rem; min-width: 64px; min-height: 44px; border: 1px solid var(--rule-strong); border-radius: var(--r); background: var(--surface); }
+  summary::-webkit-details-marker { display: none; }
+  .arrow { font-size: 0.75rem; color: var(--ink-mute); }
+  ul { position: absolute; bottom: calc(100% + 0.5rem); left: 50%; transform: translateX(-50%); width: 15rem; max-height: 60vh; overflow-y: auto; margin: 0; padding: 0.25rem; list-style: none; background: var(--surface); border: 1px solid var(--rule-strong); border-radius: var(--r-card); box-shadow: 0 8px 24px rgb(0 0 0 / 0.12); }
+  a { display: flex; align-items: center; gap: 0.75rem; min-height: 48px; padding: 0 0.75rem; color: var(--ink); text-decoration: none; border-radius: var(--r); }
+  a:hover { background: var(--paper-warm); }
+  b { margin-left: auto; color: var(--accent); }
 </style>
