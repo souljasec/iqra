@@ -1,6 +1,6 @@
 # Plan: IQRA 2.0
 
-Status: **steps 0, 1 and 2 done (2026-12-13), except trying the screen transitions on real phones. Next: step 3.** Notes are at the end of "Step 1 in detail" and in "Step 2, as built". Written 2026-12-13 against v1.5.0. Screen details and reasons are in `LingQ-deep-dive.md`.
+Status: **2.0.0 (2026-12-13): steps 0, 1, 2 and 5 done, and from step 4 the player and sentence mode.** Left for later: step 3 (new library and language menu), the rest of step 4 (`Aa` sheet, swipes, full-screen reader), and step 6 (original texts). Screen transitions and the Arabic voice still need trying on real phones. Written 2026-12-13 against v1.5.0. Screen details and reasons are in `LingQ-deep-dive.md`.
 
 ## 1. Goal
 
@@ -202,7 +202,7 @@ Step 6 can run alongside steps 1–5. Languages come before the reader, because 
 | `signup.astro`, `account.astro`, `texts/edit.astro`, `admin/classes/[id].astro` | language choice; joining a class sets the student's language to the class's |
 
 **As built**
-- The app offers English, Vietnamese and Indonesian. Arabic is added to `languages.ts` in step 5.
+- The app offers English, Vietnamese and Indonesian. Arabic was added in step 5.
 - Inside a text, the text's own language counts, not the one in Settings.
 - Joining a class switches the student to its language, also when the teacher adds them. They can switch back.
 - At sign-up, meanings start in the interface language (unless that is the one being learned).

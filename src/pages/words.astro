@@ -5,8 +5,8 @@ import Icon from '../components/Icon.astro';
 import { termCounts } from '../lib/texts.ts';
 import { INTL } from '../lib/i18n.ts';
 import { TIME_ZONE } from '../lib/xp-dates.ts';
-import { langOr } from '../lib/languages.ts';
-import { statusSql } from '../lib/terms.ts';
+import { langOr, meaningLang } from '../lib/languages.ts';
+import { meaningSql, statusSql } from '../lib/terms.ts';
 
 const { t } = Astro.locals;
 const user = Astro.locals.user!;
@@ -19,10 +19,12 @@ if (Astro.request.method === 'POST') {
   return Astro.redirect('/words');
 }
 
+const target = meaningLang(user.learning, user.meaning);
+
 // Learning terms, newest level first, like Lute's term list filtered to "learning".
 const [{ results: words }, counts] = await Promise.all([
   env.DB.prepare(
-    `SELECT term, translation, status, parent FROM words WHERE user_id = ? AND lang = ? AND ${statusSql().learning} ORDER BY status, created_at DESC`,
+    `SELECT term, ${meaningSql(target)} AS translation, status, parent FROM words WHERE user_id = ? AND lang = ? AND ${statusSql().learning} ORDER BY status, created_at DESC`,
   )
     .bind(user.id, user.learning)
     .all<{ term: string; translation: string; status: number; parent: string }>(),
@@ -77,8 +79,8 @@ const nextLabel = next?.at
         <li class="card">
           <span class={`lvl st${w.status}`} title={`${t('st.learning')} ${w.status}`}>{w.status}</span>
           <div class="pair">
-            <span class="term" lang={user.learning}>{w.term}{w.parent && <span class="par"> → {w.parent}</span>}</span>
-            {w.translation && <span class="vi">{w.translation}</span>}
+            <span class="term" lang={user.learning} dir="auto">{w.term}{w.parent && <span class="par"> → {w.parent}</span>}</span>
+            <span class="vi" dir="auto" data-term={w.translation ? undefined : w.term}>{w.translation}</span>
           </div>
           <button class="icon-btn small say" data-say={w.term} aria-label={t('read.listen')}><Icon name="speaker" size={18} /></button>
           <form method="post">
@@ -112,6 +114,13 @@ const nextLabel = next?.at
 </style>
 
 <script>
+  // Words with no meaning yet in the chosen language: look them up (the server remembers them).
+  for (const el of document.querySelectorAll<HTMLElement>('.words .vi[data-term]')) {
+    const lang = el.closest<HTMLElement>('.words')!.dataset.lang!;
+    const r = await fetch(`/api/translate?lang=${lang}&q=${encodeURIComponent(el.dataset.term!)}`).catch(() => null);
+    if (r?.ok) el.textContent = (await r.json()).vi;
+  }
+
   import type { Learn } from '../lib/languages.ts';
   import { speak } from '../scripts/voice.ts';
   const { rate, lang } = document.querySelector<HTMLElement>('.words')!.dataset;

@@ -2,7 +2,8 @@
 import App from '../../layouts/App.astro';
 import { env } from 'cloudflare:workers';
 import { GAMES, pickGameWords, type Game } from '../../lib/games.ts';
-import { statusSql } from '../../lib/terms.ts';
+import { meaningSql, statusSql } from '../../lib/terms.ts';
+import { meaningLang } from '../../lib/languages.ts';
 
 const { t } = Astro.locals;
 const user = Astro.locals.user!;
@@ -10,8 +11,9 @@ const game = Astro.params.game as Game;
 if (!GAMES.includes(game)) return Astro.redirect('/words');
 
 // A random sample of the user's saved words, never ignored ones; pickGameWords makes the round.
+const target = meaningLang(user.learning, user.meaning);
 const { results: saved } = await env.DB.prepare(
-  `SELECT term, translation, sentence FROM words WHERE user_id = ? AND lang = ? AND ${statusSql().notIgnored} ORDER BY random() LIMIT 80`,
+  `SELECT term, ${meaningSql(target)} AS translation, sentence FROM words WHERE user_id = ? AND lang = ? AND ${statusSql().notIgnored} ORDER BY random() LIMIT 80`,
 )
   .bind(user.id, user.learning)
   .all<{ term: string; translation: string; sentence: string }>();
@@ -50,7 +52,7 @@ const config = {
             {
               game === 'match' ? (
                 <div class="board">
-                  <div class="col" id="left" lang={user.learning}></div>
+                  <div class="col" id="left" lang={user.learning} dir="auto"></div>
                   <div class="col" id="right"></div>
                 </div>
               ) : (
@@ -58,10 +60,10 @@ const config = {
                   {game === 'listen' ? (
                     <div class="prompt">
                       <button id="hear" class="hear" aria-label={t('read.listen')}>🔊</button>
-                      <p id="reveal" class="reveal" lang={user.learning} aria-live="polite"></p>
+                      <p id="reveal" class="reveal" lang={user.learning} dir="auto" aria-live="polite"></p>
                     </div>
                   ) : (
-                    <p id="sentence" class="prompt sentence" lang={user.learning} aria-live="polite"></p>
+                    <p id="sentence" class="prompt sentence" lang={user.learning} dir="auto" aria-live="polite"></p>
                   )}
                   <div id="choices" class:list={['choices', { en: game === 'fill' }]}></div>
                 </div>

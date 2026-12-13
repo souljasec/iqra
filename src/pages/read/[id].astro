@@ -4,9 +4,10 @@ import Cover from '../../components/Cover.astro';
 import Icon from '../../components/Icon.astro';
 import { getProgress, getText, markOpened, termsFor } from '../../lib/texts.ts';
 import { canEdit } from '../../lib/text-policy.ts';
+import { parseCues } from '../../lib/player.ts';
 import { compoundsOf } from '../../lib/compounds.ts';
 import { meaningLang } from '../../lib/languages.ts';
-import { findPhrases, parse, termOf, wordsOf, type Token } from '../../lib/tokenize.ts';
+import { findPhrases, keyOf, parse, termOf, wordsOf, type Token } from '../../lib/tokenize.ts';
 import { IGNORED, KNOWN, LEARNING, statusClass } from '../../lib/terms.ts';
 
 const { t } = Astro.locals;
@@ -15,6 +16,8 @@ const text = await getText(user, Number(Astro.params.id));
 if (!text) return new Response(t('read.notFound'), { status: 404 });
 await markOpened(user, text.id);
 
+const cues = parseCues(text.cues);
+const audio = cues.length ? text.audio : '';
 const paras = parse(text.body, text.lang);
 const [terms, progress] = await Promise.all([termsFor(user, text.lang, wordsOf(paras)), getProgress(user, text.id)]);
 const finished = !!progress?.finished_at;
@@ -71,10 +74,10 @@ const config = {
 
   <div class="ttl">
     <Cover category={text.category} id={text.id} moving />
-    <h2 lang={text.lang}>{text.title}</h2>
+    <h2 lang={text.lang} dir="auto">{text.title}</h2>
   </div>
 
-  <article id="text" lang={text.lang}>
+  <article id="text" lang={text.lang} dir="auto">
     {
       paras.map((para) => (
         <p>
@@ -82,7 +85,7 @@ const config = {
             <span class="s">
               {items(sentence).map((it) =>
                 'tok' in it ? (
-                  it.tok.word ? <span class:list={['w', cls(it.tok.w.toLowerCase())]}>{it.tok.w}</span> : it.tok.w
+                  it.tok.word ? <span class:list={['w', cls(keyOf(it.tok.w))]}>{it.tok.w}</span> : it.tok.w
                 ) : (
                   <span class:list={['mw', cls(it.phrase)]} data-term={it.phrase}>
                     {it.toks.map((tok) => (tok.word ? <span class="w">{tok.w}</span> : tok.w))}
@@ -95,6 +98,20 @@ const config = {
       ))
     }
   </article>
+
+  <div id="line-box" hidden>
+    <button id="line-translate" class="btn quiet small">{t('player.translate')}</button>
+    <p id="line-tr" lang={meaning} dir="auto" aria-live="polite"></p>
+  </div>
+
+  <div id="player" data-config={JSON.stringify({ lang: text.lang, rate: user.speech_rate, audio, cues })}>
+    <button id="mode" class="icon-btn" aria-pressed="false" aria-label={t('player.mode')} title={t('player.mode')}>☰</button>
+    <button id="prev" class="icon-btn" aria-label={t('player.prev')}>‹</button>
+    <button id="play" class="icon-btn" aria-pressed="false" aria-label={t('player.play')}><span class="on">❚❚</span><span class="off">▶</span></button>
+    <button id="next" class="icon-btn" aria-label={t('player.next')}>›</button>
+    <span id="line" class="hint"></span>
+    <button id="speed" class="icon-btn" aria-label={t('player.speed')}>1×</button>
+  </div>
 
   <section class="finish card">
     <p id="finished-label" hidden={!finished}><Icon name="check" /> {t('read.finished')}</p>
@@ -117,10 +134,10 @@ const config = {
       <button class="close" data-close aria-label={t('read.close')}><Icon name="close" /></button>
       <div class="head">
         <button id="say" class="icon-btn" aria-label={t('read.listen')}><Icon name="speaker" /></button>
-        <span id="term" lang={text.lang}></span>
+        <span id="term" lang={text.lang} dir="auto"></span>
       </div>
-      <p id="vi" class="vi" lang={meaning} aria-live="polite"></p>
-      <p id="alts" class="alts"></p>
+      <p id="vi" class="vi" lang={meaning} dir="auto" aria-live="polite"></p>
+      <p id="alts" class="alts" dir="auto"></p>
 
       <div id="status-box" hidden>
         <div class="status" role="group" aria-label={t('st.learning')}>
@@ -139,7 +156,7 @@ const config = {
       <div id="parent-box" hidden>
         <p id="parent-linked" class="parent-linked" hidden>
           <span class="eyebrow">{t('parent.label')}</span>
-          <span id="parent-text" lang={text.lang}></span>
+          <span id="parent-text" lang={text.lang} dir="auto"></span>
           <button id="parent-unlink" class="link">{t('parent.unlink')}</button>
         </p>
         <div id="parent-pick" class="parent-pick" hidden>
@@ -147,7 +164,7 @@ const config = {
           <span id="parent-chips"></span>
           <button id="parent-other" class="link">{t('parent.other')}</button>
           <form id="parent-form" hidden>
-            <input id="parent-input" type="text" lang={text.lang} autocapitalize="none" placeholder={text.lang === 'en' ? t('parent.placeholder') : undefined} aria-label={t('parent.label')} />
+            <input id="parent-input" type="text" dir="auto" lang={text.lang} autocapitalize="none" placeholder={text.lang === 'en' ? t('parent.placeholder') : undefined} aria-label={t('parent.label')} />
             <button class="btn small">{t('parent.link')}</button>
           </form>
         </div>
@@ -199,6 +216,27 @@ const config = {
   .mw.sel .w.sel { outline: 0; }
   .w.start { outline-style: dashed; }
   .end { text-align: center; margin-top: 1.25rem; }
+
+  #player {
+    position: fixed; left: var(--rail); right: 0; z-index: 25;
+    bottom: calc(var(--tabs-h) + var(--safe-b));
+    display: flex; align-items: center; justify-content: center; gap: 0.6rem;
+    padding: 0.5rem 1rem; background: var(--surface); border-top: 1px solid var(--rule);
+  }
+  #player .icon-btn { font: 600 1.125rem/1 var(--font-display); }
+  #player [aria-pressed='true']#mode { background: var(--accent); color: var(--paper); }
+  #player .on, #player.playing .off { display: none; }
+  #player.playing .on { display: inline; }
+  #line { min-width: 3.5rem; text-align: center; }
+  main:has(#player) { padding-bottom: calc(var(--tabs-h) + var(--safe-b) + 6rem); }
+  #text p.current, #text .s.current { background: var(--paper-warm); border-radius: var(--r); }
+  #text.one p:not(.has-current) { display: none; }
+  #text.one .s { display: none; }
+  #text.one .s.current, #text.one p.current .s { display: inline; }
+  #text.one p.current, #text.one .s.current { background: none; }
+  #line-box { text-align: center; }
+  #line-box[hidden] { display: none; }
+  #line-tr { font-size: 1.25rem; color: var(--ink-soft); }
 
   .finish { margin-top: 2rem; padding: 1.25rem; display: grid; gap: 0.75rem; text-align: center; }
   #finish-actions { display: grid; gap: 0.5rem; }
@@ -285,10 +323,11 @@ const config = {
     .resizer { display: block; position: absolute; left: -5px; top: 0; bottom: 0; width: 10px; cursor: col-resize; pointer-events: auto; z-index: 1; }
     .resizer::after { content: ''; position: absolute; left: 3px; top: 50%; width: 4px; height: 3rem; margin-top: -1.5rem; border-radius: 2px; background: var(--rule-strong); }
     .resizer:hover::after, .resizer.drag::after { background: var(--accent); }
-    #pick { right: var(--side, 26rem); }
+    #pick, #player { right: var(--side, 26rem); }
   }
 </style>
 
 <script>
   import '../../scripts/reader.ts';
+  import '../../scripts/player.ts';
 </script>

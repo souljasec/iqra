@@ -18,6 +18,7 @@ declare global {
   // Bindings from wrangler.jsonc, read via `import { env } from 'cloudflare:workers'`.
   interface Env {
     DB: D1Database;
+    ASSETS: { fetch(request: Request): Promise<Response> };
     GOOGLE_CLIENT_ID?: string;
     GOOGLE_CLIENT_SECRET?: string;
     GOOGLE_TOKEN_URL?: string; // tests only, and only a server on this machine

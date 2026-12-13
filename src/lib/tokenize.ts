@@ -14,7 +14,7 @@ const SUBSTITUTIONS: [string, string][] = [
   ['´', "'"], ['`', "'"], ['’', "'"], ['‘', "'"], ['...', '…'], ['..', '‥'],
 ];
 
-const LETTERS = 'a-zA-ZÀ-ÖØ-öø-ȳẠ-ỹ';
+const LETTERS = 'a-zA-ZÀ-ÖØ-öø-ȳẠ-ỹ\\u0621-\\u065F\\u0670-\\u06D3'; // the last two ranges are Arabic
 
 /** The pattern of a word in this language. */
 function wordPattern(lang: Learn): RegExp {
@@ -27,7 +27,14 @@ function wordPattern(lang: Learn): RegExp {
   return new RegExp(`(?<![${LETTERS}])(?:${exceptions})|[${LETTERS}]+(?:${joiner}[${LETTERS}]+)*`, 'gu');
 }
 const PATTERNS = Object.fromEntries(LEARN.map((l) => [l, wordPattern(l)])) as Record<Learn, RegExp>;
-const SENTENCE_END = /[.!?]/;
+const SENTENCE_END = /[.!?؟]/;
+
+// Arabic vowel marks and the stretching line: the same word with or without them.
+const MARKS = '[\\u0640\\u064B-\\u065F\\u0670]';
+const ALL_MARKS = new RegExp(MARKS, 'g');
+
+/** How a word is saved and compared: lowercased, without Arabic vowel marks. */
+export const keyOf = (s: string) => s.toLowerCase().replace(ALL_MARKS, '');
 
 export type Token = { w: string; word: boolean };
 export type Sentence = Token[];
@@ -71,10 +78,10 @@ export function parse(body: string, lang: Learn): Paragraph[] {
 }
 
 /** Lowercased word list of a text (for term lookups and "mark rest as known"). */
-export const wordsOf = (paras: Paragraph[]) => paras.flat(2).filter((t) => t.word).map((t) => t.w.toLowerCase());
+export const wordsOf = (paras: Paragraph[]) => paras.flat(2).filter((t) => t.word).map((t) => keyOf(t.w));
 
 /** The text of a run of tokens as a saved term: lowercased, whitespace collapsed. */
-export const termOf = (tokens: Token[]) => tokens.map((t) => t.w).join('').replace(/\s+/g, ' ').trim().toLowerCase();
+export const termOf = (tokens: Token[]) => keyOf(tokens.map((t) => t.w).join('').replace(/\s+/g, ' ').trim());
 
 /**
  * Find saved multi-word terms in a sentence, longest first from the left (Lute matches multiword
@@ -102,7 +109,9 @@ export function findPhrases(sentence: Sentence, phrases: Set<string>, maxWords =
  * fill-the-gap game: [before, the word as written, after]. Null if it isn't there as a whole word.
  */
 export function gapSplit(sentence: string, term: string): [string, string, string] | null {
-  const esc = term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const esc = [...term]
+    .map((c) => c.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + (/[\u0621-\u06D3]/.test(c) ? `${MARKS}*` : ''))
+    .join('');
   const m = new RegExp(`(?<![\\p{L}\\p{N}])${esc}(?![\\p{L}\\p{N}])`, 'iu').exec(sentence);
   return m ? [sentence.slice(0, m.index), m[0], sentence.slice(m.index + m[0].length)] : null;
 }

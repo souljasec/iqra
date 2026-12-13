@@ -29,6 +29,8 @@ if (Astro.request.method === 'POST' && Astro.url.searchParams.has('join')) {
     await env.DB.prepare('UPDATE users SET ui_lang = ?, text_size = ?, speech_rate = ?, daily_goal = ?, theme = ?, learning = ?, meaning = ? WHERE id = ?')
       .bind(p.ui_lang, p.text_size, p.speech_rate, p.daily_goal, p.theme, p.learning, p.meaning, user.id)
       .run();
+    // The sign-in page after logging out shows the same language.
+    Astro.cookies.set('lang', p.ui_lang, { path: '/', maxAge: 365 * 86_400, sameSite: 'lax' });
     // Redirect so the whole page (tabs, title) re-renders in the new language.
     return Astro.redirect('/account?saved=1');
   }

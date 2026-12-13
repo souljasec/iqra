@@ -1,5 +1,6 @@
 // Asking the translation services and cleaning what they return (pure, so it can be tested without them).
 import { language, requestLang, type Learn } from './languages.ts';
+import { keyOf } from './tokenize.ts';
 
 /**
  * One meaning, tidied. NFC: the two services can encode the same Vietnamese accents differently.
@@ -41,7 +42,7 @@ export function translationQuery(params: URLSearchParams): TranslationQuery | nu
   const q = (params.get('q') ?? '').normalize('NFC').trim().slice(0, 500);
   const lang = requestLang(params.get('lang'));
   if (!q || !lang) return null;
-  const key = q.toLowerCase();
+  const key = keyOf(q);
   return { q, key, cacheable: isShortQuery(key), lang };
 }
 
@@ -77,6 +78,6 @@ export function tatoebaExamples(data: any[] | undefined, to: Learn): Example[] {
 
 /** Whether a word of an example sentence is one of the looked-up words (any capitals, punctuation stripped). */
 export function exampleBold(q: string) {
-  const qw = q.toLowerCase().split(/\s+/);
-  return (t: string) => qw.includes(t.toLowerCase().replace(/[^\p{L}\p{N}']/gu, ''));
+  const qw = keyOf(q).split(/\s+/);
+  return (t: string) => qw.includes(keyOf(t).replace(/[^\p{L}\p{N}']/gu, ''));
 }

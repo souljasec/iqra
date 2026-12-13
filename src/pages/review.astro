@@ -2,14 +2,16 @@
 import { env } from 'cloudflare:workers';
 import App from '../layouts/App.astro';
 import Icon from '../components/Icon.astro';
-import { statusSql } from '../lib/terms.ts';
+import { meaningSql, statusSql } from '../lib/terms.ts';
+import { meaningLang } from '../lib/languages.ts';
 
 const { t } = Astro.locals;
 const user = Astro.locals.user!;
 
 // Up to 20 due learning terms, oldest due first, with their base word's meaning if linked.
+const target = meaningLang(user.learning, user.meaning);
 const { results: cards } = await env.DB.prepare(
-  `SELECT w.term, w.translation, w.status, w.parent, w.sentence, p.translation AS parent_t
+  `SELECT w.term, ${meaningSql(target, 'w')} AS translation, w.status, w.parent, w.sentence, ${meaningSql(target, 'p')} AS parent_t
    FROM words w LEFT JOIN words p ON p.user_id = w.user_id AND p.lang = w.lang AND p.term = w.parent AND w.parent != ''
    WHERE w.user_id = ? AND w.lang = ? AND ${statusSql('w.status').learning} AND w.due_at <= unixepoch()
    ORDER BY w.due_at, w.status LIMIT 20`,
@@ -36,11 +38,11 @@ const config = { rate: user.speech_rate, lang: user.learning, cards, i18n: { noM
           <span id="lvl" class="lvl"></span>
           <div class="front">
             <button id="say" class="icon-btn" aria-label={t('read.listen')}><Icon name="speaker" /></button>
-            <p id="term" lang={user.learning}></p>
-            <p id="ctx" class="ctx" lang={user.learning} hidden></p>
+            <p id="term" lang={user.learning} dir="auto"></p>
+            <p id="ctx" class="ctx" dir="auto" lang={user.learning} hidden></p>
           </div>
           <div id="back" hidden>
-            <p id="meaning"></p>
+            <p id="meaning" dir="auto"></p>
             <p id="parent" class="parent" hidden></p>
           </div>
         </section>

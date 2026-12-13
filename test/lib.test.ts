@@ -466,7 +466,7 @@ import { LANGS, translator, type Lang } from '../src/lib/i18n.ts';
 import { locale } from '../src/brand/locale.ts';
 
 test('languages: known codes only; requests without one are English', () => {
-  assert.deepEqual(['en', 'vi', 'id', 'xx', 'toString', null].map(isLearn), [true, true, true, false, false, false]);
+  assert.deepEqual(['en', 'vi', 'id', 'ar', 'xx', 'toString', null].map(isLearn), [true, true, true, true, false, false, false]);
   assert.deepEqual([undefined, null, 'vi', 'xx', ''].map(requestLang), ['en', 'en', 'vi', null, null]);
   assert.deepEqual([langOr('vi', 'en'), langOr('xx', 'en'), langOr(null, 'id')], ['vi', 'en', 'id']);
 });
@@ -599,4 +599,25 @@ test('Google addresses and in-app browsers', () => {
   for (const u of [undefined, 'https://evil.example/token', 'http://127.0.0.1.evil.example:80/']) assert.equal(tokenUrl(u), TOKEN_URL);
   for (const ua of ['Mozilla/5.0 Zalo iOS/1', 'Mozilla/5.0 [FBAN/MessengerForiOS;]', 'Mozilla/5.0 [FB_IAB/Orca-Android;]']) assert.equal(isInAppBrowser(ua), true, ua);
   assert.equal(isInAppBrowser('Mozilla/5.0 (iPhone) Version/18.0 Mobile Safari/604.1'), false);
+});
+
+import { keyOf, parseParagraph as arabic, gapSplit as gap } from '../src/lib/tokenize.ts';
+import { byteRange, lineAt, lineEnd, parseCues } from '../src/lib/player.ts';
+
+test('Arabic: words are split, and vowel marks do not make a different word', () => {
+  const [first, second] = arabic('هَلْ هُوَ هُنَا؟ نَعَمْ.', 'ar');
+  assert.deepEqual(first.filter((t) => t.word).map((t) => keyOf(t.w)), ['هل', 'هو', 'هنا']);
+  assert.ok(second);
+  assert.equal(gap('هُوَ هُنَا', 'هنا')![1], 'هُنَا');
+});
+
+test('player: the line being heard, and where it ends', () => {
+  assert.deepEqual([0, 2, 9, 99].map((t) => lineAt([1, 4, 9], t)), [0, 0, 2, 2]);
+  assert.deepEqual([lineEnd([1, 4], 0), lineEnd([1, 4], 1)], [4, Infinity]);
+  assert.deepEqual([parseCues('[0,1.5]'), parseCues(''), parseCues('["a"]'), parseCues('{}')], [[0, 1.5], [], [], []]);
+});
+
+test('player: parts of a recording', () => {
+  assert.deepEqual(['bytes=0-1', 'bytes=5-', 'bytes=-4', 'bytes=8-99'].map((h) => byteRange(h, 10)), [[0, 1], [5, 9], [6, 9], [8, 9]]);
+  assert.deepEqual([null, 'bytes=-', 'bytes=20-', 'items=1-2'].map((h) => byteRange(h, 10)), [null, null, null, null]);
 });

@@ -4,7 +4,8 @@
   "compatibility_date": "2026-09-14",
   "compatibility_flags": ["nodejs_compat"],
   "main": "@astrojs/cloudflare/entrypoints/server",
-  "assets": { "binding": "ASSETS", "directory": "./dist" },
+  // Recordings in public/audio go through the Worker, so only signed-in students get them.
+  "assets": { "binding": "ASSETS", "directory": "./dist", "run_worker_first": ["/audio/*"] },
   "observability": { "enabled": true },
   "d1_databases": [
     {

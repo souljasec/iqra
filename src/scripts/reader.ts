@@ -7,6 +7,7 @@
 import { speak } from './voice.ts';
 import { brand } from '../brand/brand';
 import type { Learn } from '../lib/languages.ts';
+import { keyOf } from '../lib/tokenize.ts';
 import { baseForms } from '../lib/lemma.ts';
 import { exampleBold, googleText, googleUrl, isShortQuery, myMemoryResult, myMemoryUrl, tatoebaExamples, tatoebaUrl, type Example } from '../lib/meanings.ts';
 import { newParent, parentChoice, savedTerm, scrollFor, sourceSentence, spokenAt, wordParts, type WordPart } from '../lib/sheet.ts';
@@ -29,7 +30,7 @@ let sentence = '';
 let acrossSentences = false; // a selection spanning two sentences is never saved
 
 /** The user's saved term for a word or phrase as shown, if any. */
-const known = (q: string): Term | undefined => config.terms[q.toLowerCase()];
+const known = (q: string): Term | undefined => config.terms[keyOf(q)];
 /** Its level; a term saved by linking a base word starts at 1. */
 const levelOf = (q: string) => known(q)?.s ?? 1;
 
@@ -194,7 +195,7 @@ function recolourPhrase(term: string, s: number | undefined) {
 
 /** Single words outside saved phrases (a phrase keeps its own colour). */
 function recolourWord(term: string, s: number | undefined) {
-  document.querySelectorAll('#text .w').forEach((w) => !w.closest('.mw') && w.textContent!.toLowerCase() === term && paint(w, s));
+  document.querySelectorAll('#text .w').forEach((w) => !w.closest('.mw') && keyOf(w.textContent!) === term && paint(w, s));
 }
 
 // ---- parent terms (Lute) -----------------------------------------------------
@@ -204,12 +205,12 @@ function showParent(q: string) {
   const box = $('parent-box');
   box.hidden = q.includes(' ');
   if (box.hidden) return;
-  const parent = config.terms[q.toLowerCase()]?.p;
+  const parent = config.terms[keyOf(q)]?.p;
   $('parent-linked').hidden = !parent;
   $('parent-pick').hidden = !!parent;
   ($('parent-form') as HTMLFormElement).hidden = true;
   if (parent) showLinked(parent);
-  else showSuggestions(q.toLowerCase());
+  else showSuggestions(keyOf(q));
 }
 
 /** The linked base word and its meaning (looked up once if it has none yet). */
@@ -246,7 +247,7 @@ async function fillParentMeaning(parent: string) {
 }
 
 async function linkParent(input: string | null) {
-  const term = current.toLowerCase();
+  const term = keyOf(current);
   const p = parentChoice(term, input);
   if (p === null) return;
   const status = levelOf(term);
@@ -277,7 +278,7 @@ $('parent-form').addEventListener('submit', (e) => {
 });
 
 function showStatus(q: string) {
-  const term = q.toLowerCase();
+  const term = keyOf(q);
   const box = $('status-box');
   box.hidden = acrossSentences || q.split(' ').length > MAX_PHRASE; // sentences are not vocabulary
   const s = config.terms[term]?.s;
@@ -286,7 +287,7 @@ function showStatus(q: string) {
 }
 
 async function setStatus(s: Status) {
-  const term = current.toLowerCase();
+  const term = keyOf(current);
   const r = await saveTerm({ term, translation: currentVi, status: s, sentence: sourceSentence(term, sentence) });
   if (!r.ok) return;
   xpFeedback((await r.json()).xp);
@@ -296,7 +297,7 @@ async function setStatus(s: Status) {
 }
 
 async function removeTerm() {
-  const term = current.toLowerCase();
+  const term = keyOf(current);
   const r = await fetch(`/api/words?lang=${config.lang}&term=${encodeURIComponent(term)}`, { method: 'DELETE' });
   if (!r.ok) return;
   delete config.terms[term];
@@ -540,6 +541,15 @@ $('sheet').addEventListener('click', (e) => {
   if ((e.target as HTMLElement).closest('[data-close]')) close();
 });
 document.addEventListener('keydown', (e) => e.key === 'Escape' && close());
+
+// Sentence mode's "translate" (scripts/player.ts).
+$('player').addEventListener('translate-line', async (e) => {
+  const q = (e as CustomEvent<string>).detail;
+  const box = $('line-tr');
+  box.textContent = '…';
+  const j = await lookUp(q);
+  box.textContent = j?.vi ?? config.i18n.failed;
+});
 
 // ---- finishing ------------------------------------------------------------
 

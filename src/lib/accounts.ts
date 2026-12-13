@@ -2,7 +2,8 @@ import { env } from 'cloudflare:workers';
 import { randomToken } from './crypto.ts';
 import { TOKEN_URL, googleProfile, tokenUrl, type GoogleProfile } from './google.ts';
 import { firstStudy } from './prefs.ts';
-import type { Lang } from './i18n.ts';
+import type { AstroCookies } from 'astro';
+import { isLang, type Lang } from './i18n.ts';
 
 export async function registrationOpen(): Promise<boolean> {
   const row = await env.DB.prepare("SELECT value FROM settings WHERE name = 'registration'").first<{ value: string }>();
@@ -50,4 +51,12 @@ export async function googleAccount(p: GoogleProfile, lang: Lang): Promise<numbe
     .bind(p.email, p.name, `!${randomToken()}`, lang, study.learning, study.meaning)
     .run();
   return (await byEmail(p.email))!.id;
+}
+
+/** A language picked on the sign-in page becomes the account's, so it stays after signing in. */
+export async function keepPickedLang(cookies: AstroCookies, userId: number) {
+  const lang = cookies.get('lang')?.value;
+  if (!cookies.get('picked') || !isLang(lang)) return;
+  cookies.delete('picked', { path: '/' });
+  await env.DB.prepare('UPDATE users SET ui_lang = ? WHERE id = ?').bind(lang, userId).run();
 }

@@ -481,7 +481,7 @@ describe('security', { concurrency: false }, () => {
     assert.deepEqual(wordsOf(c), ['en:air:3', 'id:air:1']);
     assert.equal((await c.json('/api/review', { lang: 'en', term: 'air', correct: true })).status, 409, 'the English card is not due');
     assert.equal((await c.json('/api/review', { lang: 'id', term: 'air', correct: true })).body.status, 2);
-    await c.req('/account', { form: { ...settings, learning: 'id', meaning: 'en' } });
+    await c.req('/account', { form: { ...settings, learning: 'id', meaning: 'vi' } });
     const list = await c.text('/words');
     assert.ok(list.includes(`water${RUN}`) && !list.includes(`sky${RUN}`), 'the list follows the language');
     await c.req('/api/words?lang=id&term=air', { method: 'DELETE' });
@@ -575,6 +575,26 @@ describe('security', { concurrency: false }, () => {
       await admin.req('/admin', { form: { registration: 'open' } });
     }
     assert.match(await new Client().text('/signup'), /name="password"/);
+  });
+
+  test('L1 a language picked on the sign-in page stays after signing in; recordings need a session', { skip: !up && 'dev server not running' }, async () => {
+    const c = await new Client().signup('Picker');
+    await c.req('/logout', { method: 'POST' });
+    await c.req('/lang?to=id&back=/login');
+    await c.login();
+    assert.equal(sql(`SELECT ui_lang FROM users WHERE email = '${c.email}'`)[0].ui_lang, 'id');
+    assert.equal(location(await new Client().req('/audio/any.mp3')), '/login');
+    assert.equal((await c.req('/audio/missing.mp3')).status, 404);
+  });
+
+  test('L2 a saved meaning is shown only in its own language', { skip: !up && 'dev server not running' }, async () => {
+    const c = await new Client().signup('Switcher');
+    const word = `qq${RUN}`;
+    await c.req('/account', { form: { ...settings, learning: 'en', meaning: 'vi' } });
+    await c.json('/api/words', { lang: 'en', term: word, translation: `vi-${RUN}`, status: 1 });
+    assert.ok((await c.text('/words')).includes(`vi-${RUN}`));
+    await c.req('/account', { form: { ...settings, learning: 'en', meaning: 'id' } });
+    assert.ok(!(await c.text('/words')).includes(`vi-${RUN}`));
   });
 
   after(() => {

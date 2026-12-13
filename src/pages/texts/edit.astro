@@ -109,7 +109,7 @@ if (Astro.request.method === 'POST') {
       </select>
     </label>
     <label>{t('texts.body')}
-      <textarea name="body" rows="14" maxlength={MAX_BODY} required lang={v.lang}>{v.body}</textarea>
+      <textarea name="body" rows="14" maxlength={MAX_BODY} required dir="auto" lang={v.lang}>{v.body}</textarea>
       <span class="hint">{t('texts.bodyHint')}</span>
     </label>
 

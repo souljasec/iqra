@@ -1,10 +1,10 @@
 import { env } from 'cloudflare:workers';
-import { type Learn } from './languages.ts';
-import { chunks, missingParents, statusSql, toTerm, type Term, type TermRow } from './terms.ts';
+import { meaningLang, type Learn } from './languages.ts';
+import { chunks, meaningSql, missingParents, statusSql, toTerm, type Term, type TermRow } from './terms.ts';
 
 const S = statusSql();
 
-export type TextRow = { id: number; title: string; body: string; owner_id: number | null; visibility: string; category: string; level: number; lang: Learn };
+export type TextRow = { id: number; title: string; body: string; owner_id: number | null; visibility: string; category: string; level: number; lang: Learn; audio: string; cues: string };
 
 /**
  * The one visibility rule. A user may read a text if it is for everyone, linked to one of
@@ -78,9 +78,10 @@ export async function getProgress(user: User, textId: number) {
     .first<{ finished_at: number | null }>();
 }
 
-const SELECT_TERMS = 'SELECT term, translation, status, parent FROM words WHERE user_id = ? AND lang = ?';
-const byTerms = (userId: number, lang: Learn, terms: string[]) =>
-  env.DB.prepare(`${SELECT_TERMS} AND term IN (${terms.map(() => '?').join(',')})`).bind(userId, lang, ...terms);
+const selectTerms = (target: Learn) =>
+  `SELECT term, ${meaningSql(target)} AS translation, status, parent FROM words WHERE user_id = ? AND lang = ?`;
+const byTerms = (userId: number, lang: Learn, target: Learn, terms: string[]) =>
+  env.DB.prepare(`${selectTerms(target)} AND term IN (${terms.map(() => '?').join(',')})`).bind(userId, lang, ...terms);
 
 /**
  * The user's terms relevant to a text in `lang`: every single word that occurs in it, plus all their
@@ -89,11 +90,12 @@ const byTerms = (userId: number, lang: Learn, terms: string[]) =>
 export async function termsFor(user: User, lang: Learn, words: string[]) {
   const out: Record<string, Term> = {};
   const add = ({ results }: { results: TermRow[] }) => results.forEach((r) => (out[r.term] = toTerm(r)));
-  const lookups = chunks([...new Set(words)]).map((c) => byTerms(user.id, lang, c));
-  (await env.DB.batch<TermRow>([...lookups, env.DB.prepare(`${SELECT_TERMS} AND term LIKE '% %'`).bind(user.id, lang)])).forEach(add);
+  const target = meaningLang(lang, user.meaning);
+  const lookups = chunks([...new Set(words)]).map((c) => byTerms(user.id, lang, target, c));
+  (await env.DB.batch<TermRow>([...lookups, env.DB.prepare(`${selectTerms(target)} AND term LIKE '% %'`).bind(user.id, lang)])).forEach(add);
   // Parents of these terms ("go" for "went"), so the sheet can show their meaning.
   const parents = missingParents(out);
-  if (parents.length) add(await byTerms(user.id, lang, parents).all<TermRow>());
+  if (parents.length) add(await byTerms(user.id, lang, target, parents).all<TermRow>());
   return out;
 }
 

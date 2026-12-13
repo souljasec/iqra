@@ -83,7 +83,7 @@ const left = leftText(cameFrom(Astro.request.headers.get('referer'), Astro.url.o
         <Cover category={resume.category} id={resume.id} moving={resume.id === left} />
         <span class="r-text">
           <span class="eyebrow">{t('library.continue')}</span>
-          <span class="r-title">{resume.title}</span>
+          <span class="r-title" dir="auto">{resume.title}</span>
         </span>
         <span class="go" aria-hidden="true"><Icon name="back" size={22} /></span>
       </a>
@@ -122,7 +122,7 @@ const left = leftText(cameFrom(Astro.request.headers.get('referer'), Astro.url.o
           <li data-cat={catOf(x)} data-lvl={x.level}>
             <a href={`/read/${x.id}`} class="card item">
               <Cover category={x.category} id={x.id} moving={x.id === left && x.id !== resume?.id} />
-              <span class="title">{x.title}</span>
+              <span class="title" dir="auto">{x.title}</span>
               <span class="meta">
                 {x.category && x.owner_id !== user.id ? <span class="tag cat">{x.category}</span> : <span class={`tag ${kind}`}>{label}</span>}
                 {x.level > 0 && <span class={`lvl l${x.level}`}><span class="bars" aria-hidden="true"><i /><i /><i /></span>{t(`level.${x.level as 1 | 2 | 3}`)}</span>}

@@ -1,6 +1,8 @@
 // Word levels (Lute's statuses) and phrase size: the one place these numbers live.
 // Pure, so the reader script, pages, API and tests share it. Terms are defined in GLOSSARY.md.
 
+import { keyOf } from './tokenize.ts';
+import { locale } from '../brand/locale.ts';
 import { requestLang, type Learn } from './languages.ts';
 
 export const LEARNING = [1, 2, 3, 4, 5] as const; // 1 = just met … 5 = almost known
@@ -29,7 +31,7 @@ export const statusSql = (col = 'status') => ({
 const oneLine = (s: unknown, max: number) => String(s ?? '').normalize('NFC').replace(/\s+/g, ' ').trim().slice(0, max);
 
 /** A saved term's text: lowercased, whitespace collapsed, at most 200 characters. */
-export const cleanTerm = (s: unknown) => oneLine(s, Infinity).toLowerCase().slice(0, 200);
+export const cleanTerm = (s: unknown) => keyOf(oneLine(s, Infinity)).slice(0, 200);
 
 /** What POST /api/words may set. parent: null leaves the link as is, '' unlinks. */
 export type TermInput = { lang: Learn; term: string; translation: string; status: Status; parent: string | null; sentence: string };
@@ -71,3 +73,12 @@ export const chunks = <T>(list: T[], size = LOOKUP_CHUNK): T[][] =>
 /** Parents the terms link to but don't include yet ("go" for "went"), at most one lookup's worth. */
 export const missingParents = (terms: Record<string, Term>) =>
   [...new Set(Object.values(terms).flatMap((x) => (x.p && !terms[x.p] ? [x.p] : [])))].slice(0, LOOKUP_CHUNK);
+
+/**
+ * SQL for a saved word's meaning as a student with meanings in `target` sees it: their own saved one
+ * if it is in that language ('' = saved before this was recorded, in this copy's default), else a
+ * remembered lookup, else ''. `target` must be a checked language code: it goes into the SQL.
+ */
+export const meaningSql = (target: Learn, words = 'words') =>
+  `CASE WHEN ${words}.translation <> '' AND coalesce(nullif(${words}.meaning_lang, ''), '${locale.translateTo}') = '${target}' THEN ${words}.translation
+   ELSE coalesce((SELECT meaning FROM meanings m WHERE m.lang = ${words}.lang AND m.target = '${target}' AND m.term = ${words}.term), '') END`;

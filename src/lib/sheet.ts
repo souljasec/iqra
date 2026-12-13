@@ -1,8 +1,9 @@
 // The reader panel's rules for saving a term (pure; the reader script does the requests and the DOM).
 import type { Status, Term } from './terms.ts';
+import { keyOf } from './tokenize.ts';
 
 /** The sentence a term was saved from, kept for its flashcard; none when the term is the whole sentence. */
-export const sourceSentence = (term: string, sentence: string) => (term === sentence.toLowerCase() ? '' : sentence);
+export const sourceSentence = (term: string, sentence: string) => (term === keyOf(sentence) ? '' : sentence);
 
 /**
  * The panel's copy of a term after saving it: the meaning shown, else the one it had. `parent`
@@ -14,7 +15,7 @@ export function savedTerm(prev: Term | undefined, shown: string, s: Status, pare
 
 /** A chosen or typed base word, '' to unlink, or null when it would link a term to itself. */
 export function parentChoice(term: string, input: string | null): string | null {
-  const p = input?.trim().toLowerCase() ?? '';
+  const p = keyOf(input?.trim() ?? '');
   return p === term ? null : p;
 }
 

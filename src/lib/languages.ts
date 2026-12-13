@@ -19,6 +19,8 @@ export type Language = {
   abbreviations: string[];
   /** Hyphenated words are one word ("anak-anak"). */
   hyphens: boolean;
+  /** Written right to left. */
+  rtl?: boolean;
 };
 
 const LANGUAGES = {
@@ -56,6 +58,17 @@ const LANGUAGES = {
     tatoeba: 'ind',
     abbreviations: ['Bpk.', 'Sdr.', 'Dr.', 'dr.', 'Drs.', 'Prof.', 'Jl.'],
     hyphens: true,
+  },
+  ar: {
+    name: 'العربية',
+    speech: 'ar-SA',
+    voiceCodes: ['ar'],
+    voices: ['Majed', 'Microsoft Hamed', 'Microsoft Zariyah'],
+    sample: 'مَرْحَبًا! هَيَّا نَقْرَأُ بِالْعَرَبِيَّةِ.',
+    tatoeba: 'ara',
+    abbreviations: [],
+    hyphens: false,
+    rtl: true,
   },
 } satisfies Record<string, Language>;
 

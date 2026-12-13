@@ -30,6 +30,8 @@ Ported from Lute v3's `SpaceDelimitedParser` (MIT), with one set of rules per la
 
 Differences from Lute, on purpose: `in.` and `No.` are not abbreviations ("Come in.", "No."); contractions (*didn't*, *it's*) stay one word; Vietnamese letters (`Ạ-ỹ`) count as letters so names like *Bác Hồ* are whole words; numbers are not words.
 
+Recordings: put MP3 files in `public/audio/` (only signed-in users can fetch them) and set the text's `audio` (`/audio/name.mp3`) and `cues` (a JSON array: the second at which each line of the body starts). There is no upload page. Arabic words are saved without vowel marks.
+
 Other languages: Indonesian keeps hyphenated words whole (*anak-anak*); Vietnamese words of several syllables (*học sinh*) are listed in `src/lib/compounds.ts` and shown as one word. Pasted text is normalised (NFC), so accents typed as separate characters don't split words.
 
 Saved multi-word terms are found in each sentence longest-first without overlap (`findPhrases`), like Lute's multiword matching.

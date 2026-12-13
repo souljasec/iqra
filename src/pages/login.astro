@@ -3,7 +3,7 @@ import { env } from 'cloudflare:workers';
 import App from '../layouts/App.astro';
 import GoogleSignIn from '../components/GoogleSignIn.astro';
 import LangSwitch from '../components/LangSwitch.astro';
-import { passwordsOn, registrationOpen } from '../lib/accounts.ts';
+import { keepPickedLang, passwordsOn, registrationOpen } from '../lib/accounts.ts';
 import { createSession } from '../lib/auth.ts';
 import { verifyPassword } from '../lib/crypto.ts';
 
@@ -30,6 +30,7 @@ if (passwords && Astro.request.method === 'POST') {
     error = t('login.locked');
   } else if (user && (await verifyPassword(password, user.password_hash))) {
     if (user.failed_logins) await env.DB.prepare('UPDATE users SET failed_logins = 0 WHERE id = ?').bind(user.id).run();
+    await keepPickedLang(Astro.cookies, user.id);
     await createSession(Astro.cookies, user.id, Astro.url.protocol === 'https:');
     return Astro.redirect('/');
   } else {

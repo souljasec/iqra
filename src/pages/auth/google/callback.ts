@@ -1,5 +1,5 @@
 import type { APIRoute } from 'astro';
-import { exchangeCode, googleAccount } from '../../../lib/accounts.ts';
+import { exchangeCode, googleAccount, keepPickedLang } from '../../../lib/accounts.ts';
 import { createSession } from '../../../lib/auth.ts';
 
 export const GET: APIRoute = async ({ cookies, url, redirect, locals }) => {
@@ -11,6 +11,7 @@ export const GET: APIRoute = async ({ cookies, url, redirect, locals }) => {
   if (!profile) return redirect('/login?error=google');
   const id = await googleAccount(profile, locals.lang);
   if (!id) return redirect('/login?error=closed');
+  await keepPickedLang(cookies, id);
   await createSession(cookies, id, url.protocol === 'https:');
   return redirect('/');
 };
