@@ -21,6 +21,9 @@ export function googleConfig() {
   return id && secret ? { id, secret, tokenUrl: override ? tokenUrl(override) : TOKEN_URL } : null;
 }
 
+/** A copy with Google sign-in set up uses nothing else. Without it (a class on local Wi-Fi), email and password. */
+export const passwordsOn = () => googleConfig() === null;
+
 /** Trades the code Google sent back for the person's verified address. */
 export async function exchangeCode(code: string, redirectUri: string): Promise<GoogleProfile | null> {
   const g = googleConfig();

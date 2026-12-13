@@ -3,7 +3,7 @@ import { env } from 'cloudflare:workers';
 import App from '../layouts/App.astro';
 import GoogleSignIn from '../components/GoogleSignIn.astro';
 import LangSwitch from '../components/LangSwitch.astro';
-import { registrationOpen } from '../lib/accounts.ts';
+import { passwordsOn, registrationOpen } from '../lib/accounts.ts';
 import { createSession } from '../lib/auth.ts';
 import { verifyPassword } from '../lib/crypto.ts';
 
@@ -14,9 +14,10 @@ const failed = { google: 'google.failed', closed: 'google.closed' } as const;
 const why = Astro.url.searchParams.get('error');
 let error = why === 'google' || why === 'closed' ? t(failed[why]) : '';
 const open = await registrationOpen();
+const passwords = passwordsOn();
 let email = '';
 
-if (Astro.request.method === 'POST') {
+if (passwords && Astro.request.method === 'POST') {
   const f = await Astro.request.formData();
   email = String(f.get('email') ?? '').trim().toLowerCase();
   const password = String(f.get('password') ?? '').slice(0, 200);
@@ -49,15 +50,20 @@ if (Astro.request.method === 'POST') {
 
 <App title={t('login.title')} tabs={false} mountains>
   <p class="muted">{t('app.tagline')}</p>
-  <form method="post" class="form">
-    {error && <p class="error" role="alert">{error}</p>}
-    <label>Email <input type="email" name="email" value={email} autocomplete="email" inputmode="email" required /></label>
-    <label>{t('signup.password')} <input type="password" name="password" autocomplete="current-password" required /></label>
-    <button class="btn block">{t('login.submit')}</button>
-  </form>
+  {passwords ? (
+    <form method="post" class="form">
+      {error && <p class="error" role="alert">{error}</p>}
+      <label>Email <input type="email" name="email" value={email} autocomplete="email" inputmode="email" required /></label>
+      <label>{t('signup.password')} <input type="password" name="password" autocomplete="current-password" required /></label>
+      <button class="btn block">{t('login.submit')}</button>
+    </form>
+  ) : (
+    error && <p class="error" role="alert">{error}</p>
+  )}
   <GoogleSignIn />
-  {open && <p style="margin-top:1.5rem">{t('login.noAccount')} <a href="/signup">{t('signup.title')}</a></p>}
-  <p class="hint">{t('login.forgot')}</p>
+  {open && passwords && <p style="margin-top:1.5rem">{t('login.noAccount')} <a href="/signup">{t('signup.title')}</a></p>}
+  {open && !passwords && <p class="hint">{t('google.new')}</p>}
+  {passwords && <p class="hint">{t('login.forgot')}</p>}
   <p class="hint"><a href="/about">{t('about.title')}</a></p>
   <LangSwitch />
 </App>

@@ -17,6 +17,7 @@ const vi = {
   'back': 'Quay lại',
   'nav': 'Điều hướng',
 
+  'google.new': 'Lần đầu dùng? Cứ đăng nhập bằng Google, tài khoản sẽ được tạo tự động.',
   'google.button': 'Đăng nhập bằng Google',
   'google.consent': 'Đăng nhập bằng Google nghĩa là bạn đồng ý với',
   'google.inApp': 'Google không cho đăng nhập trong Zalo hoặc Messenger. Hãy mở trang này bằng Chrome hoặc Safari (bấm ⋯ rồi chọn “Mở bằng trình duyệt”).',
@@ -304,6 +305,7 @@ const en: typeof vi = {
   'back': 'Back',
   'nav': 'Navigation',
 
+  'google.new': 'New here? Just sign in with Google and your account is created.',
   'google.button': 'Sign in with Google',
   'google.consent': 'By signing in with Google you agree to the',
   'google.inApp': 'Google sign-in does not work inside Zalo or Messenger. Open this page in Chrome or Safari (tap ⋯, then “Open in browser”).',
@@ -591,6 +593,7 @@ const id: typeof vi = {
   'back': 'Kembali',
   'nav': 'Navigasi',
 
+  'google.new': 'Baru di sini? Masuk saja dengan Google, akunmu akan dibuat otomatis.',
   'google.button': 'Masuk dengan Google',
   'google.consent': 'Dengan masuk memakai Google, kamu menyetujui',
   'google.inApp': 'Masuk dengan Google tidak bisa di dalam Zalo atau Messenger. Buka halaman ini di Chrome atau Safari (ketuk ⋯, lalu “Buka di browser”).',

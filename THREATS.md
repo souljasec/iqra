@@ -44,7 +44,7 @@ Status: ✅ mitigated and tested · ⚠️ accepted risk (documented) · 🔧 fi
 | A8 | Very long passwords cost CPU | Max 200 characters (sign-up and login) | I2 | 🔧 |
 | A9 | Someone signs in as another person through "Sign in with Google" | Code flow with a secret; token read only from Google over HTTPS; issuer, audience and expiry checked; only addresses Google hosts itself (Gmail or Workspace) and marked verified | L1, L2, unit: Google | ✅ |
 | A10 | Forged Google callback logs a student into the attacker's account | Random `state` in an `HttpOnly` cookie must match | L2 | ✅ |
-| A11 | Someone registers another person's Gmail with their own password first; the owner later signs in with Google and shares that account | Sign-up does not verify email. **Close registration** once the class has signed up; an admin password reset removes the other password | — | ⚠️ |
+| A11 | Someone registers another person's Gmail with their own password first and shares the account | With Google sign-in set up, passwords are off: no password login, sign-up or reset. Without it there is no Google sign-in to share | L4, L5 | ✅ |
 | A12 | New accounts from outsiders | Admin switch closes registration for both password and Google | R1, R2 | ✅ |
 
 ### Cross-site requests

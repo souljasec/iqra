@@ -1,15 +1,15 @@
 ---
 import { env } from 'cloudflare:workers';
 import App from '../layouts/App.astro';
-import GoogleSignIn from '../components/GoogleSignIn.astro';
 import LangSwitch from '../components/LangSwitch.astro';
-import { registrationOpen } from '../lib/accounts.ts';
+import { passwordsOn, registrationOpen } from '../lib/accounts.ts';
 import { createSession, rateLimited } from '../lib/auth.ts';
 import { hashPassword } from '../lib/crypto.ts';
 import { LEARN, langOr, language, type Learn } from '../lib/languages.ts';
 import { firstStudy } from '../lib/prefs.ts';
 
 if (Astro.locals.user) return Astro.redirect('/');
+if (!passwordsOn()) return Astro.redirect('/login'); // Google makes the account on first sign-in
 const { t, lang } = Astro.locals;
 
 let error = '';
@@ -86,7 +86,6 @@ if (open && Astro.request.method === 'POST') {
             <span>{t('signup.consent')} <a href="/privacy">{t('signup.privacy')}</a>.</span></label>
           <button class="btn block">{t('signup.submit')}</button>
         </form>
-      <GoogleSignIn />
     </>
   ) : (
     <p role="status">{t('signup.closed')}</p>

@@ -1,6 +1,7 @@
 ---
 import { env } from 'cloudflare:workers';
 import App from '../../../layouts/App.astro';
+import { passwordsOn } from '../../../lib/accounts.ts';
 import { fmtDate, student } from '../../../lib/admin.ts';
 import { joinClass } from '../../../lib/classes.ts';
 import { hashPassword, randomToken } from '../../../lib/crypto.ts';
@@ -12,12 +13,13 @@ const me = Astro.locals.user!;
 const id = Number(Astro.params.id);
 if (!(await student(id))) return Astro.redirect('/admin/students');
 const isMe = id === me.id;
+const passwords = passwordsOn();
 
 let tempPassword = '';
 if (Astro.request.method === 'POST') {
   const f = await Astro.request.formData();
   const action = f.get('action');
-  if (action === 'reset') {
+  if (action === 'reset' && passwords) {
     // Shown once on this response, never stored in plain text. Old sessions are logged out.
     tempPassword = randomToken().replace(/[-_]/g, '').slice(0, 10);
     await env.DB.batch([
@@ -105,9 +107,11 @@ const joinable = allClasses.results.filter((c) => !mine.has(c.id));
   }
 
   <section class="danger-zone">
-    <form method="post" data-confirm={t('admin.resetConfirm')}>
-      <button class="btn quiet block" name="action" value="reset">{t('admin.resetPw')}</button>
-    </form>
+    {passwords && (
+      <form method="post" data-confirm={t('admin.resetConfirm')}>
+        <button class="btn quiet block" name="action" value="reset">{t('admin.resetPw')}</button>
+      </form>
+    )}
     {
       !isMe && (
         <>

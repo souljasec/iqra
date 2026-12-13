@@ -3,81 +3,11 @@
 //   BASE=http://localhost:4330 node --test 'test/e2e/*.e2e.ts'
 import { after, before, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
-import { createServer } from 'node:http';
-
-const BASE = process.env.BASE ?? 'http://localhost:4330';
-const RUN = Date.now().toString(36);
-let n = 0;
-
-/** Run SQL on the local D1 (setup only: promote admin, time-travel cards). */
-function sql(command: string): any[] {
-  const out = execFileSync('npx', ['wrangler', 'd1', 'execute', 'DB', '--local', '--json', '--command', command], {
-    encoding: 'utf8',
-    stdio: ['ignore', 'pipe', 'ignore'],
-  });
-  return JSON.parse(out).flatMap((r: any) => r.results ?? []);
-}
-
-/** A browser-like client: keeps cookies, sends a same-origin Origin header, never follows redirects. */
-class Client {
-  cookies = new Map<string, string>();
-  email: string;
-  password: string;
-  constructor(email = '', password = 'pass-word-123') {
-    this.email = email;
-    this.password = password;
-  }
-  async req(path: string, init: RequestInit & { origin?: string; form?: Record<string, string>; json?: unknown } = {}) {
-    const headers = new Headers(init.headers);
-    headers.set('origin', init.origin ?? BASE);
-    if (this.cookies.size) headers.set('cookie', [...this.cookies].map(([k, v]) => `${k}=${v}`).join('; '));
-    let body = init.body;
-    if (init.form) {
-      body = new URLSearchParams(init.form);
-      headers.set('content-type', 'application/x-www-form-urlencoded');
-    }
-    if (init.json !== undefined) {
-      body = JSON.stringify(init.json);
-      headers.set('content-type', 'application/json');
-    }
-    const method = init.method ?? (body ? 'POST' : 'GET');
-    const send = () => fetch(BASE + path, { ...init, method, headers, body, redirect: 'manual' });
-    // The tests pause for synchronous `wrangler` setup calls; the dev server may close the idle
-    // keep-alive socket meanwhile. That request never reached the server, so one retry is safe.
-    const stale = (e: any) => ['UND_ERR_SOCKET', 'ECONNRESET'].includes(e?.cause?.code);
-    const res = await send().catch((e) => (stale(e) ? send() : Promise.reject(e)));
-    for (const c of res.headers.getSetCookie()) {
-      const [kv] = c.split(';');
-      const [k, v] = kv.split('=');
-      if (/max-age=0|expires=thu, 01 jan 1970/i.test(c) || v === '') this.cookies.delete(k);
-      else this.cookies.set(k, v);
-    }
-    return res;
-  }
-  text = async (path: string) => (await this.req(path)).text();
-  json = async (path: string, json: unknown, method = 'POST') => {
-    const r = await this.req(path, { method, json });
-    return { status: r.status, body: await r.json().catch(() => null) };
-  };
-  async signup(name = 'Student', extra: Record<string, string> = {}) {
-    this.email = `${name.toLowerCase().replace(/\W/g, '')}.${RUN}.${n++}@test.example`;
-    const r = await this.req('/signup', { form: { name, email: this.email, password: this.password, consent: 'on', ...extra } });
-    assert.equal(r.status, 302, 'sign-up redirects');
-    return this;
-  }
-  login = (password = this.password) => this.req('/login', { form: { email: this.email, password } });
-  id = () => sql(`SELECT id FROM users WHERE email = '${this.email}'`)[0].id as number;
-}
-
-const location = (r: Response) => new URL(r.headers.get('location') ?? '', BASE).pathname;
-const alert = async (r: Response) => (await r.text()).match(/role="alert"[^>]*>([^<]*)/)?.[1] ?? '';
+import { BASE, Client, RUN, alert, location, mode, sql } from './client.ts';
 
 // Checked before the tests are declared, so `skip` sees the real answer.
-const up = await fetch(BASE + '/login').then((r) => r.ok, () => false);
-if (!up) console.warn(`[e2e] ${BASE} is not reachable: start the dev server first (npm run dev). Skipping.`);
-
-const noGoogle = !up ? 'dev server not running' : !(await new Client().text('/login')).includes('href="/auth/google"') && 'Google sign-in not configured';
+const up = mode === 'password';
+if (!up) console.warn(`[e2e] password suite needs the dev server at ${BASE} without Google keys (npm run dev). Skipping.`);
 
 const admin = new Client();
 const alice = new Client(); // student in class A
@@ -630,53 +560,6 @@ describe('security', { concurrency: false }, () => {
     sql(`DELETE FROM translation_cache WHERE term = '${word}'; DELETE FROM meanings WHERE term = '${word}'`);
   });
 
-  // Google sign-in. The dev server must have, in .dev.vars:
-  //   GOOGLE_CLIENT_ID=test-client  GOOGLE_CLIENT_SECRET=test  GOOGLE_TOKEN_URL=http://127.0.0.1:4999/token
-  // The test plays Google's token address: the "code" it gets back is the claims to answer with.
-  const google = createServer(async (req, res) => {
-    let body = '';
-    for await (const chunk of req) body += chunk;
-    const code = new URLSearchParams(body).get('code')!;
-    if (code === 'bad') return res.writeHead(400).end();
-    res.end(JSON.stringify({ id_token: `x.${code}.x` }));
-  });
-  if (!noGoogle) google.listen(4999, '127.0.0.1').unref();
-
-  async function withGoogle(email: string, claims: object = {}) {
-    const c = new Client(email);
-    const to = new URL((await c.req('/auth/google')).headers.get('location')!);
-    assert.equal(to.host, 'accounts.google.com');
-    const code = Buffer.from(JSON.stringify({ iss: 'https://accounts.google.com', aud: 'test-client', exp: Date.now() / 1000 + 300, email, email_verified: true, name: 'Gia', ...claims })).toString('base64url');
-    const r = await c.req(`/auth/google/callback?state=${to.searchParams.get('state')}&code=${code}`);
-    return { c, to: r.headers.get('location') };
-  }
-
-  test('L1 Google sign-in opens the existing account with that address; the password still works', { skip: noGoogle }, async () => {
-    const email = `gia.${RUN}.g@gmail.com`;
-    await new Client().req('/signup', { form: { name: 'Gia', email, password: 'pass-word-123', consent: 'on' } });
-    const { c, to } = await withGoogle(email);
-    assert.equal(to, '/');
-    assert.match(await c.text('/account'), new RegExp(email));
-    assert.equal(sql(`SELECT COUNT(*) AS n FROM users WHERE email = '${email}'`)[0].n, 1);
-    assert.equal(location(await new Client(email).login()), '/');
-  });
-
-  test('L2 a forged state, a refused code or an unverified address signs nobody in', { skip: noGoogle }, async () => {
-    const forged = await new Client().req('/auth/google/callback?state=x&code=y');
-    assert.equal(forged.headers.get('location'), '/login?error=google');
-    assert.equal((await withGoogle(`no.${RUN}.g@gmail.com`, { email_verified: false })).to, '/login?error=google');
-    assert.equal((await withGoogle(`no.${RUN}.g@gmail.com`, { aud: 'someone-else' })).to, '/login?error=google');
-    const c = new Client();
-    const state = new URL((await c.req('/auth/google')).headers.get('location')!).searchParams.get('state');
-    assert.equal((await c.req(`/auth/google/callback?state=${state}&code=bad`)).headers.get('location'), '/login?error=google');
-  });
-
-  test('L3 the Google button is replaced by a hint inside chat apps', { skip: noGoogle }, async () => {
-    const page = await (await new Client().req('/login', { headers: { 'user-agent': 'Mozilla/5.0 Zalo iOS' } })).text();
-    assert.ok(!page.includes('href="/auth/google"'));
-    assert.match(page, /role="note"/);
-  });
-
   test('R1 only an admin can close registration, and then no new account appears', { skip: !up && 'dev server not running' }, async () => {
     await bob.req('/admin', { form: { registration: 'closed' } });
     assert.match(await new Client().text('/signup'), /name="password"/, 'a student cannot close it');
@@ -694,22 +577,8 @@ describe('security', { concurrency: false }, () => {
     assert.match(await new Client().text('/signup'), /name="password"/);
   });
 
-  test('R2 Google creates an account only while registration is open', { skip: noGoogle }, async () => {
-    const email = `new.${RUN}.g@gmail.com`;
-    await admin.req('/admin', { form: { registration: 'closed' } });
-    try {
-      assert.equal((await withGoogle(email)).to, '/login?error=closed');
-    } finally {
-      await admin.req('/admin', { form: { registration: 'open' } });
-    }
-    assert.equal((await withGoogle(email)).to, '/');
-    assert.notEqual(await alert(await new Client(email, '!').login()), '', 'no password opens a Google-made account');
-  });
-
   after(() => {
-    google.close();
     if (!up) return;
-    sql(`DELETE FROM users WHERE email LIKE '%.${RUN}.%@gmail.com'`);
     // Remove everything this run created.
     sql(`DELETE FROM users WHERE email LIKE '%.${RUN}.%@test.example'`);
     sql(`DELETE FROM classes WHERE name = 'Class ${RUN}'`);

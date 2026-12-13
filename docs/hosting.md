@@ -69,7 +69,11 @@ Migration rules: **only add** (new tables, new columns with defaults); never dro
 
 ## Sign in with Google (optional)
 
-The button appears once both secrets below are set. No domain or email service is needed.
+Once both secrets below are set, Google is the **only** way in: no password login, sign-up or reset. A student's first sign-in creates the account (if sign-ups are open) and they join a class in Settings. Students with existing accounts need the same address as their Google account. No domain or email service is needed.
+
+Without the secrets the app uses email and password. Keep it that way for a class on local Wi-Fi: Google does not accept addresses like `http://192.168.1.20:8787`.
+
+Make yourself admin after your first sign-in (the command above).
 
 1. [Google Cloud console](https://console.cloud.google.com) → create a project.
 2. **Google Auth Platform → Branding**: app name, support email. **Audience**: External, then **Publish app** (in "Testing" only listed test users can sign in). Scopes: only `openid`, `email`, `profile`, which need no review.
@@ -81,7 +85,7 @@ npx wrangler secret put GOOGLE_CLIENT_ID
 npx wrangler secret put GOOGLE_CLIENT_SECRET
 ```
 
-For local development put both in `.dev.vars`. To run the Google tests, use `GOOGLE_CLIENT_ID=test-client`, `GOOGLE_CLIENT_SECRET=test` and `GOOGLE_TOKEN_URL=http://127.0.0.1:4999/token` there.
+For local development put both in `.dev.vars`. To run the Google tests, run `npm run test:e2e` a second time with `GOOGLE_CLIENT_ID=test-client`, `GOOGLE_CLIENT_SECRET=test` and `GOOGLE_TOKEN_URL=http://127.0.0.1:4999/token` in `.dev.vars`.
 
 Google refuses sign-in inside the browsers built into Zalo, Messenger and similar apps; the app shows a hint to open the page in Chrome or Safari.
 

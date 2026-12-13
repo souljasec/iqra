@@ -30,3 +30,13 @@ jobs:
           for i in $(seq 1 60); do curl -sf http://localhost:4330/login > /dev/null && exit 0; sleep 2; done
           cat dev.log; exit 1
       - run: npm run test:e2e
+      # Once more with (fake) Google keys: passwords are then off and the Google tests run.
+      - name: Start app with Google sign-in
+        run: |
+          pkill -f 'astro dev'
+          while curl -sf -o /dev/null http://localhost:4330/login; do sleep 1; done
+          printf 'GOOGLE_CLIENT_ID=test-client\nGOOGLE_CLIENT_SECRET=test\nGOOGLE_TOKEN_URL=http://127.0.0.1:4999/token\n' > .dev.vars
+          npx astro dev --port 4330 > dev-google.log 2>&1 &
+          for i in $(seq 1 60); do curl -sf http://localhost:4330/login > /dev/null && exit 0; sleep 2; done
+          cat dev-google.log; exit 1
+      - run: npm run test:e2e
