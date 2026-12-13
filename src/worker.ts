@@ -5,7 +5,10 @@ import { isStoredRecording } from './lib/player.ts';
 
 export default {
   async fetch(...args: Parameters<typeof handle>) {
-    if (isStoredRecording(new URL(args[0].url).pathname)) return new Response('Not found', { status: 404 });
+    const { pathname } = new URL(args[0].url);
+    if (isStoredRecording(pathname)) return new Response('Not found', { status: 404 });
+    // The dev server's own script files reach the Worker too (run_worker_first); a build has none.
+    if (import.meta.env.DEV && /^\/@|\.(astro|ts|js|mjs|css)$/.test(pathname)) return args[1].ASSETS.fetch(args[0] as unknown as Request);
     return handle(...args);
   },
 };
