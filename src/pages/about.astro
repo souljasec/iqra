@@ -6,7 +6,10 @@ const { t, user, lang } = Astro.locals;
 
 const REPO = 'https://github.com/souljasec/LuteLingoApp';
 const a = (href: string, text: string) => `<a href="${href}" target="_blank" rel="noopener">${text}</a>`;
-const repo = a(REPO, 'LuteLingoApp');
+// The project's own name, also in copies with another brand. The address follows when the repository is renamed.
+const PROJECT = 'IQRA';
+const own = brand.name === PROJECT;
+const repo = a(REPO, PROJECT);
 const repoUrl = a(REPO, 'github.com/souljasec/LuteLingoApp');
 const dev = a('https://github.com/souljasec', 'souljasec');
 const agpl = a(`${REPO}/blob/main/LICENSE`, 'GNU AGPL-3.0');
@@ -15,11 +18,13 @@ const lute = a('https://github.com/LuteOrg/lute-v3', 'Lute v3');
 // Quran 96:4-5: Arabic (Uthmani) and published translations quoted word for word, never our own.
 const ARABIC = 'ٱلَّذِى عَلَّمَ بِٱلْقَلَمِ ﴿٤﴾ عَلَّمَ ٱلْإِنسَـٰنَ مَا لَمْ يَعْلَمْ ﴿٥﴾';
 
-const COPY: Record<Lang, { intro: string; devTitle: string; dev: string; letterTitle: string; verse: string; source: string; letter: string[]; sign: string; licTitle: string; lic: string }> = {
+const COPY: Record<Lang, { intro: string; devTitle: string; dev: string; whyTitle: string; why: string; letterTitle: string; verse: string; source: string; letter: string[]; sign: string; licTitle: string; lic: string }> = {
   en: {
-    intro: `${brand.name} runs on ${repo}, a free and open-source app for learning languages by reading: tap any word to see its meaning, hear it spoken, and keep the words you are learning.`,
+    intro: `${own ? `${repo} is` : `${brand.name} runs on ${repo},`} a free and open-source app for learning languages by reading: tap any word to see its meaning, hear it spoken, and keep the words you are learning.`,
     devTitle: 'Developer',
-    dev: `LuteLingoApp is made by ${dev}. The full source code is on GitHub: ${repoUrl}. Ideas, bug reports and help are welcome there.`,
+    dev: `${PROJECT} is made by ${dev}. The full source code is on GitHub: ${repoUrl}. Ideas, bug reports and help are welcome there.`,
+    whyTitle: 'Why IQRA?',
+    why: '“Iqra” is Arabic for “read!”. This is not a religious app, and it is for everyone. The name carries the intention behind it: that people everywhere can learn languages and benefit from them.',
     letterTitle: 'A letter about free knowledge',
     verse: '“Who taught by the pen — Taught man that which he knew not.”',
     source: "The Quran, Surah al-ʿAlaq 96:4–5, translation by Sahih International. From the very first revelation, and written on the dome of the Nation's Library in Ankara.",
@@ -32,12 +37,14 @@ const COPY: Record<Lang, { intro: string; devTitle: string; dev: string; letterT
     ],
     sign: 'With respect,',
     licTitle: 'Licence and credits',
-    lic: `LuteLingoApp is free software under the ${agpl}. Its reading engine is based on ${lute} (MIT). It is an independent project and is not affiliated with the Lute project.`,
+    lic: `${PROJECT} is free software under the ${agpl}. Its reading engine is based on ${lute} (MIT). It is an independent project and is not affiliated with the Lute project.`,
   },
   vi: {
-    intro: `${brand.name} chạy trên ${repo}, một ứng dụng miễn phí và mã nguồn mở để học ngôn ngữ qua việc đọc: chạm vào bất kỳ từ nào để xem nghĩa, nghe phát âm và lưu lại những từ bạn đang học.`,
+    intro: `${own ? `${repo} là` : `${brand.name} chạy trên ${repo},`} một ứng dụng miễn phí và mã nguồn mở để học ngôn ngữ qua việc đọc: chạm vào bất kỳ từ nào để xem nghĩa, nghe phát âm và lưu lại những từ bạn đang học.`,
     devTitle: 'Người phát triển',
-    dev: `LuteLingoApp do ${dev} phát triển. Toàn bộ mã nguồn có trên GitHub: ${repoUrl}. Mọi ý tưởng, báo lỗi và sự giúp đỡ đều được hoan nghênh ở đó.`,
+    dev: `${PROJECT} do ${dev} phát triển. Toàn bộ mã nguồn có trên GitHub: ${repoUrl}. Mọi ý tưởng, báo lỗi và sự giúp đỡ đều được hoan nghênh ở đó.`,
+    whyTitle: 'Vì sao là IQRA?',
+    why: '“Iqra” trong tiếng Ả Rập nghĩa là “hãy đọc!”. Đây không phải là ứng dụng tôn giáo, và nó dành cho tất cả mọi người. Cái tên mang theo mong muốn của người làm ra nó: ai ở đâu cũng có thể học ngôn ngữ và nhận được lợi ích từ việc đó.',
     letterTitle: 'Lá thư về tri thức tự do',
     verse: '“Đấng đã dạy (kiến thức) bằng cây viết; Đã dạy con người điều mà y không biết.”',
     source: "Kinh Qur'an, chương al-ʿAlaq 96:4–5, bản dịch của Hasan Abdul-Karim. Thuộc lần mặc khải đầu tiên, và được viết trên mái vòm của Thư viện Millet ở Ankara, Thổ Nhĩ Kỳ.",
@@ -50,12 +57,14 @@ const COPY: Record<Lang, { intro: string; devTitle: string; dev: string; letterT
     ],
     sign: 'Trân trọng,',
     licTitle: 'Giấy phép và ghi công',
-    lic: `LuteLingoApp là phần mềm tự do theo giấy phép ${agpl}. Bộ đọc văn bản dựa trên ${lute} (MIT). Đây là một dự án độc lập, không liên kết với dự án Lute.`,
+    lic: `${PROJECT} là phần mềm tự do theo giấy phép ${agpl}. Bộ đọc văn bản dựa trên ${lute} (MIT). Đây là một dự án độc lập, không liên kết với dự án Lute.`,
   },
   id: {
-    intro: `${brand.name} berjalan di atas ${repo}, aplikasi gratis dan sumber terbuka untuk belajar bahasa lewat membaca: ketuk kata mana saja untuk melihat artinya, mendengar pengucapannya, dan menyimpan kata-kata yang sedang kamu pelajari.`,
+    intro: `${own ? `${repo} adalah` : `${brand.name} berjalan di atas ${repo},`} aplikasi gratis dan sumber terbuka untuk belajar bahasa lewat membaca: ketuk kata mana saja untuk melihat artinya, mendengar pengucapannya, dan menyimpan kata-kata yang sedang kamu pelajari.`,
     devTitle: 'Pengembang',
-    dev: `LuteLingoApp dibuat oleh ${dev}. Seluruh kode sumbernya ada di GitHub: ${repoUrl}. Ide, laporan masalah, dan bantuan sangat diterima di sana.`,
+    dev: `${PROJECT} dibuat oleh ${dev}. Seluruh kode sumbernya ada di GitHub: ${repoUrl}. Ide, laporan masalah, dan bantuan sangat diterima di sana.`,
+    whyTitle: 'Mengapa IQRA?',
+    why: '“Iqra” dalam bahasa Arab berarti “bacalah!”. Ini bukan aplikasi keagamaan, dan aplikasi ini untuk semua orang. Nama ini membawa niat di baliknya: agar siapa pun, di mana pun, bisa belajar bahasa dan mendapat manfaat darinya.',
     letterTitle: 'Surat tentang ilmu yang terbuka untuk semua',
     verse: '“Yang mengajar (manusia) dengan pena. Dia mengajarkan manusia apa yang tidak diketahuinya.”',
     source: "Al-Qur'an, Surah Al-'Alaq 96:4–5, terjemahan Kementerian Agama RI. Bagian dari wahyu yang pertama, dan tertulis di kubah Perpustakaan Millet di Ankara, Turki.",
@@ -68,7 +77,7 @@ const COPY: Record<Lang, { intro: string; devTitle: string; dev: string; letterT
     ],
     sign: 'Hormat saya,',
     licTitle: 'Lisensi dan kredit',
-    lic: `LuteLingoApp adalah perangkat lunak bebas dengan lisensi ${agpl}. Mesin bacanya berdasarkan ${lute} (MIT). Ini adalah proyek independen dan tidak berafiliasi dengan proyek Lute.`,
+    lic: `${PROJECT} adalah perangkat lunak bebas dengan lisensi ${agpl}. Mesin bacanya berdasarkan ${lute} (MIT). Ini adalah proyek independen dan tidak berafiliasi dengan proyek Lute.`,
   },
 };
 const c = COPY[lang];
@@ -77,6 +86,9 @@ const c = COPY[lang];
 <App title={t('about.title')} tabs={false} back={user ? '/account' : '/login'}>
   <div class="prose">
     <p set:html={c.intro} />
+
+    <h2>{c.whyTitle}</h2>
+    <p>{c.why}</p>
 
     <h2>{c.devTitle}</h2>
     <p set:html={c.dev} />

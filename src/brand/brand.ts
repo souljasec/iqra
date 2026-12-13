@@ -10,12 +10,13 @@
 //                           manifest.webmanifest, offline.html
 
 export const brand = {
-  name: 'LuteLingo',
+  name: 'IQRA',
   /** Spoken by the voice test in Settings. */
   welcome: 'Hello! Welcome. Let us read in English together.',
   /** Browser bar colour per theme; keep in step with --paper in tokens.css. */
-  themeColor: { light: '#f8f6ef', dim: '#1c2a2b' },
+  themeColor: { light: '#ffffff', dim: '#14181c' },
   /** Prefix for this device's saved settings (zoom, filters, voice, reading position). Changing it
-   *  resets those settings for everyone, so keep it once the app is in use. */
+   *  resets those settings for everyone, so keep it once the app is in use (ours dates from the
+   *  app's first name). */
   storagePrefix: 'lutelingo',
 };

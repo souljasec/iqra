@@ -62,11 +62,11 @@ const config = { rate: user.speech_rate, lang: user.learning, cards, i18n: { noM
 </App>
 
 <style>
-  .bar { height: 4px; background: var(--paper-dim); border-radius: 2px; overflow: hidden; margin-top: 0.25rem; }
-  #bar-fill { display: block; height: 100%; width: 0; background: var(--accent); transition: width 0.2s; }
+  .bar { height: 6px; background: var(--paper-dim); border-radius: 3px; overflow: hidden; margin-top: 0.25rem; }
+  #bar-fill { display: block; height: 100%; width: 0; background: var(--accent); border-radius: 3px; transition: width 0.35s cubic-bezier(0.2, 0.8, 0.2, 1); }
   .count { text-align: right; color: var(--ink-mute); font-size: 0.875rem; margin: 0.35rem 0 0.75rem; }
-  .flash { position: relative; min-height: 15rem; padding: 2rem 1.25rem 1.5rem; display: grid; align-content: center; gap: 1rem; text-align: center; margin-bottom: 1rem; }
-  .lvl { position: absolute; top: 0.75rem; left: 0.75rem; display: grid; place-items: center; width: 2rem; height: 2rem; border-radius: var(--r); font: 700 0.9375rem/1 var(--font-display); }
+  .flash { position: relative; min-height: 15rem; padding: 2rem 1.25rem 1.5rem; display: grid; align-content: center; gap: 1rem; text-align: center; margin-bottom: 1rem; border-radius: 26px; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1); }
+  .lvl { position: absolute; top: 1.125rem; left: 1.125rem; display: grid; place-items: center; width: 2.125rem; height: 2.125rem; border-radius: 11px; font: 700 0.9375rem/1 var(--font-display); }
   .front { display: grid; justify-items: center; gap: 0.75rem; }
   #term { margin: 0; font: 600 2.25rem/1.2 var(--font-body); word-break: break-word; }
   .ctx { margin: 0; max-width: 26rem; color: var(--ink-mute); font-size: 1rem; line-height: 1.5; }

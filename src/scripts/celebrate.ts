@@ -6,7 +6,7 @@ type Xp = { gained: number; xp: number; goal: number; streak: number };
 type Strings = Record<'xpToday' | 'streak' | 'goalReached' | 'continue' | 'keep', string>;
 
 const S = (): Strings => JSON.parse(document.getElementById('fx-i18n')?.textContent || '{}');
-const COLORS = ['#438e83', '#5274ca', '#d99190', '#e6cc86', '#306e65'];
+const COLORS = ['#2f5aa8', '#8fb0f0', '#e2714f', '#efc65a', '#256f4e'];
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 function chime() {

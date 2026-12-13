@@ -353,6 +353,7 @@ function openSheet(a: HTMLElement, b: HTMLElement = a) {
 const panel = document.querySelector<HTMLElement>('#sheet .panel')!;
 // Computer: the sheet is a side panel instead of a bottom dock (CSS media query in read/[id]).
 const side = matchMedia('(min-width: 60rem) and (pointer: fine)');
+const calm = matchMedia('(prefers-reduced-motion: reduce)');
 const dockHeight = () => ($('sheet').hidden || side.matches ? 0 : panel.offsetHeight);
 new ResizeObserver(() => {
   document.body.style.paddingBottom = dockHeight() ? dockHeight() + 'px' : '';
@@ -365,7 +366,7 @@ function keepVisible(a: HTMLElement, b: HTMLElement) {
   // Examples load a moment later and grow the sheet, so keep clear of its full height (56vh).
   const limit = innerHeight - (side.matches ? 0 : Math.max(dockHeight(), innerHeight * 0.56)) - 16;
   const by = scrollFor(top, bottom, header, limit);
-  if (by) scrollBy({ top: by, behavior: 'smooth' });
+  if (by) scrollBy({ top: by, behavior: calm.matches ? 'auto' : 'smooth' });
 }
 
 /** A tap inside a saved phrase opens the whole phrase, as in Lute. */
@@ -618,8 +619,8 @@ $('zoom-out').addEventListener('click', () => setZoom(zoom - 0.1));
 $('zoom-in').addEventListener('click', () => setZoom(zoom + 0.1));
 
 const setSide = (px: number) => {
-  // Panel 300px..60% of the window, and the text always keeps at least ~480px.
-  const w = Math.round(Math.max(300, Math.min(px, innerWidth * 0.6, innerWidth - 560)));
+  // Panel 300px..60% of the window, and the text always keeps at least ~480px beside the side bar.
+  const w = Math.round(Math.max(300, Math.min(px, innerWidth * 0.6, innerWidth - 650)));
   root.style.setProperty('--side', w + 'px');
   return w;
 };

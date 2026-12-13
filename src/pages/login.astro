@@ -43,6 +43,7 @@ if (Astro.request.method === 'POST') {
 ---
 
 <App title={t('login.title')} tabs={false} mountains>
+  <p class="muted">{t('app.tagline')}</p>
   <form method="post" class="form">
     {error && <p class="error" role="alert">{error}</p>}
     <label>Email <input type="email" name="email" value={email} autocomplete="email" inputmode="email" required /></label>

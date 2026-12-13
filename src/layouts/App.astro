@@ -4,6 +4,7 @@ import Decor from '../brand/Decor.astro';
 import { brand } from '../brand/brand';
 import Icon from '../components/Icon.astro';
 import Logo from '../components/Logo.astro';
+import { cameFrom, navKind } from '../lib/motion.ts';
 import '../styles/app.css';
 
 interface Props {
@@ -17,16 +18,20 @@ const { title, tabs = true, back, mountains = false, heading = true } = Astro.pr
 const { user, lang, t } = Astro.locals;
 const size = { small: '1.0625rem', medium: '1.25rem', large: '1.5rem' }[user?.text_size ?? 'medium'];
 const path = Astro.url.pathname;
+const from = cameFrom(Astro.request.headers.get('referer'), Astro.url.origin);
+// Visitors see the full name in the browser tab; inside, the page's name matters more.
+const site = user ? brand.name : `${brand.name}: ${t('app.title')}`;
 const tab = (href: string) =>
   href === '/' ? path === '/' || path.startsWith('/read') || path.startsWith('/texts') : path.startsWith(href);
 ---
 
 <!doctype html>
-<html lang={lang} data-theme={user?.theme ?? 'light'} style={`--read-size:${size}`}>
+<html lang={lang} data-theme={user?.theme ?? 'light'} data-nav={from && navKind(from, path)} style={`--read-size:${size}`}>
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <title>{`${title} · ${brand.name}`}</title>
+    <title>{`${title} · ${site}`}</title>
+    <meta name="description" content={t('app.description')} />
     <link rel="manifest" href="/brand/manifest.webmanifest" />
     <link rel="icon" href="/brand/favicon.ico" sizes="any" />
     <link rel="icon" href="/brand/favicon.svg" type="image/svg+xml" />
@@ -36,6 +41,13 @@ const tab = (href: string) =>
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content={user?.theme === 'dim' ? 'black' : 'default'} />
     <meta name="apple-mobile-web-app-title" content={brand.name} />
+    <script is:inline>
+      // The browser's own back and forward buttons: the server can't see which way they go.
+      addEventListener('pagereveal', () => {
+        const a = window.navigation?.activation;
+        if (a?.navigationType === 'traverse' && a.from) document.documentElement.dataset.nav = a.from.index > a.entry.index ? 'back' : 'fwd';
+      });
+    </script>
     <Font cssVariable="--font-display" preload />
     <Font cssVariable="--font-body" preload />
   </head>
@@ -94,6 +106,13 @@ const tab = (href: string) =>
       )
     }
     <script>
+      // Of all covers on a page, only the tapped text's travels into the reader.
+      document.addEventListener('click', (e) => {
+        const cover = (e.target as Element).closest('a')?.querySelector('.cover');
+        if (!cover) return;
+        document.querySelectorAll('.cover.moving').forEach((c) => c.classList.remove('moving'));
+        cover.classList.add('moving');
+      });
       if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
     </script>
   </body>

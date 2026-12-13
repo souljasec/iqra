@@ -9,6 +9,9 @@ export const isLang = (s: unknown): s is Lang => typeof s === 'string' && Object
 export const INTL: Record<Lang, string> = { vi: 'vi-VN', id: 'id-ID', en: 'en-GB' };
 
 const vi = {
+  'app.title': 'Học ngôn ngữ',
+  'app.description': 'Ứng dụng đọc để học ngôn ngữ',
+  'app.tagline': 'Học ngôn ngữ qua việc đọc',
   'tab.library': 'Thư viện',
   'tab.account': 'Cài đặt',
   'back': 'Quay lại',
@@ -283,6 +286,9 @@ const vi = {
 };
 
 const en: typeof vi = {
+  'app.title': 'Learn Languages',
+  'app.description': 'A reading app for learning languages',
+  'app.tagline': 'Learn languages through reading',
   'tab.library': 'Library',
   'tab.account': 'Settings',
   'back': 'Back',
@@ -557,6 +563,9 @@ const en: typeof vi = {
 };
 
 const id: typeof vi = {
+  'app.title': 'Belajar Bahasa',
+  'app.description': 'Aplikasi membaca untuk belajar bahasa',
+  'app.tagline': 'Belajar bahasa lewat membaca',
   'tab.library': 'Perpustakaan',
   'tab.account': 'Pengaturan',
   'back': 'Kembali',

@@ -1,6 +1,6 @@
 {
   "$schema": "./node_modules/wrangler/config-schema.json",
-  "name": "lutelingo-app",
+  "name": "iqra",
   "compatibility_date": "2026-09-14",
   "compatibility_flags": ["nodejs_compat"],
   "main": "@astrojs/cloudflare/entrypoints/server",
@@ -9,8 +9,8 @@
   "d1_databases": [
     {
       "binding": "DB",
-      "database_name": "lutelingo",
-      "database_id": "REPLACE_WITH_YOUR_D1_DATABASE_ID", // from: npx wrangler d1 create lutelingo
+      "database_name": "iqra",
+      "database_id": "REPLACE_WITH_YOUR_D1_DATABASE_ID", // from: npx wrangler d1 create iqra
       "migrations_dir": "migrations"
     }
   ],

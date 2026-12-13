@@ -1,6 +1,8 @@
-# LuteLingoApp
+# IQRA: Learn Languages
 
-Phone-first reading app for learners of English. Students read English texts, tap any word for its meaning in their own language (Vietnamese or Indonesian today), hear it pronounced, see example sentences, and track every word's learning level, the way [Lute](https://github.com/LuteOrg/lute-v3) does. Teachers manage classes, texts and progress. Any school can host its own copy on Cloudflare's free plan, or [run it on one of its own computers](#run-it-on-your-own-computer-no-cloudflare) with no account at all.
+**Learn languages through reading.** IQRA (Arabic for "read!") was called LuteLingoApp until version 2.0. It is an app for everyone, not a religious one.
+
+A phone-first reading app for learners of English, Vietnamese or Indonesian. Students read texts, tap any word for its meaning in another of these languages, hear it pronounced, see example sentences, and track every word's learning level, the way [Lute](https://github.com/LuteOrg/lute-v3) does. Teachers manage classes, texts and progress. Any school can host its own copy on Cloudflare's free plan, or [run it on one of its own computers](#run-it-on-your-own-computer-no-cloudflare) with no account at all.
 
 - **Stack:** Astro 7 (server output) on Cloudflare Workers, D1 (SQLite), plain TypeScript. No UI framework.
 - **Developer:** [souljasec](https://github.com/souljasec)
@@ -15,7 +17,7 @@ Phone-first reading app for learners of English. Students read English texts, ta
   <img src="docs/screenshots/game-en.png" width="160" alt="Word matching game">
 </p>
 
-> LuteLingoApp is an independent project based on Lute v3. It is not affiliated with or endorsed by the Lute project or its authors.
+> IQRA is an independent project based on Lute v3. It is not affiliated with or endorsed by the Lute project or its authors.
 
 ---
 
@@ -235,7 +237,7 @@ You need a free Cloudflare account.
 ```sh
 npm install
 npx wrangler login                       # or set CLOUDFLARE_API_TOKEN (Workers edit + D1 edit) in .env
-npx wrangler d1 create lutelingo         # copy the database_id it prints into wrangler.jsonc
+npx wrangler d1 create iqra              # copy the database_id it prints into wrangler.jsonc
 npm run db:migrate:remote                # create the tables and starter texts
 npm run deploy                           # prints your app's URL
 ```
@@ -245,6 +247,8 @@ Sign up in the app, then make yourself admin:
 ```sh
 npx wrangler d1 execute DB --remote --command "UPDATE users SET role='admin' WHERE email='you@example.com'"
 ```
+
+**Updating from 1.5:** keep the `name`, `database_name` and `database_id` you already have in `wrangler.jsonc`. The app's new name is only for new installations: deploying under another `name` would create a second, empty-looking app next to yours.
 
 Put your school's name, colours and logo in the brand pack (below). Never commit `.env` or the `backups/` folder.
 
@@ -336,7 +340,7 @@ Parsing rules, term statuses, multiword matching and the mobile selection model 
 
 ## Brand pack
 
-Everything that names or styles the app lives in two folders. The default brand is "LuteLingo" with a plain book logo. To make it your school's, replace the files in these folders; no other file names the school.
+Everything that names or styles the app lives in two folders. The default brand is IQRA. To make it your school's, replace the files in these folders; no other file names the school.
 
 | File | What it is |
 |---|---|

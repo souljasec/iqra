@@ -1,6 +1,8 @@
 ---
 import App from '../layouts/App.astro';
+import Cover from '../components/Cover.astro';
 import Icon from '../components/Icon.astro';
+import { cameFrom, leftText } from '../lib/motion.ts';
 import { listTexts, termCounts } from '../lib/texts.ts';
 import { today } from '../lib/xp.ts';
 import { env } from 'cloudflare:workers';
@@ -29,6 +31,8 @@ const hasMine = texts.some((x) => catOf(x) === MINE);
 const levels = ([1, 2, 3] as const).filter((n) => texts.some((x) => x.level === n));
 // "Continue reading": the most recently opened text that isn't finished.
 const resume = texts.filter((x) => x.opened_at && !x.finished_at).sort((a, b) => b.opened_at! - a.opened_at!)[0];
+// Coming back from a text, its cover travels from the reader into this page: the big card if it has one.
+const left = leftText(cameFrom(Astro.request.headers.get('referer'), Astro.url.origin));
 ---
 
 <App title={t('tab.library')} heading={false}>
@@ -68,17 +72,20 @@ const resume = texts.filter((x) => x.opened_at && !x.finished_at).sort((a, b) =>
       <a class="due card" href="/review">
         <span class="due-n">{counts.due}</span>
         <span class="due-t">{t('review.due')}</span>
-        <span class="btn small secondary">{t('review.start')}</span>
+        <span class="btn small">{t('review.start')}</span>
       </a>
     )
   }
 
   {
     resume && (
-      <a class="resume" href={`/read/${resume.id}`}>
-        <span class="eyebrow">{t('library.continue')}</span>
-        <span class="r-title">{resume.title}</span>
-        <span class="go" aria-hidden="true"><Icon name="back" size={20} /></span>
+      <a class="resume card" href={`/read/${resume.id}`}>
+        <Cover category={resume.category} id={resume.id} moving={resume.id === left} />
+        <span class="r-text">
+          <span class="eyebrow">{t('library.continue')}</span>
+          <span class="r-title">{resume.title}</span>
+        </span>
+        <span class="go" aria-hidden="true"><Icon name="back" size={22} /></span>
       </a>
     )
   }
@@ -114,6 +121,7 @@ const resume = texts.filter((x) => x.opened_at && !x.finished_at).sort((a, b) =>
         return (
           <li data-cat={catOf(x)} data-lvl={x.level}>
             <a href={`/read/${x.id}`} class="card item">
+              <Cover category={x.category} id={x.id} moving={x.id === left && x.id !== resume?.id} />
               <span class="title">{x.title}</span>
               <span class="meta">
                 {x.category && x.owner_id !== user.id ? <span class="tag cat">{x.category}</span> : <span class={`tag ${kind}`}>{label}</span>}
@@ -146,51 +154,56 @@ const resume = texts.filter((x) => x.opened_at && !x.finished_at).sort((a, b) =>
   .today-xp b { font-size: 1.25rem; color: var(--accent); }
   .streak { display: inline-flex; align-items: center; gap: 0.3rem; font-size: 0.875rem; font-weight: 600; color: var(--streak); }
   .streak.cold { color: var(--ink-mute); font-weight: 500; }
-  .board { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: var(--saffron); color: var(--on-saffron); flex: none; }
+  .board { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: var(--paper-warm); color: var(--ink); flex: none; }
 
   .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.5rem; margin: 0 0 1rem; }
   .stats div { padding: 0.75rem 0.5rem 0.6rem; text-align: center; }
   .stats dt { font: 700 1.625rem/1 var(--font-display); color: var(--accent); letter-spacing: -0.02em; }
-  .stats dd { margin: 0.35rem 0 0; font-size: 0.75rem; line-height: 1.25; color: var(--ink-mute); }
+  .stats dd { margin: 0.35rem 0 0; font-size: 0.8125rem; line-height: 1.25; color: var(--ink-mute); }
 
-  .resume {
-    position: relative; display: grid; gap: 0.2rem; margin-bottom: 1.25rem;
-    padding: 1rem 3.25rem 1rem 1.125rem; border-radius: var(--r);
-    background: var(--accent); color: var(--paper); text-decoration: none;
+  .resume { position: relative; display: block; margin-bottom: 1.25rem; overflow: hidden; background: var(--paper-warm); border-color: transparent; border-radius: 20px; text-decoration: none; color: var(--ink); }
+  .resume :global(.cover) { height: 11rem; border-radius: 0; }
+  .r-text { display: grid; gap: 0.15rem; padding: 0.875rem 5.5rem 1rem 1rem; }
+  .r-title { font: 700 1.3125rem/1.25 var(--font-display); letter-spacing: -0.02em; overflow-wrap: anywhere; }
+  .go { position: absolute; right: 1rem; top: calc(11rem - 2rem); display: grid; place-items: center; width: 3.5rem; height: 3.5rem; box-sizing: content-box; border: 4px solid var(--paper-warm); border-radius: 50%; background: var(--accent); color: var(--paper); }
+  .go :global(svg) { transform: rotate(180deg); }
+  @media (min-width: 48rem) {
+    .resume { display: grid; grid-template-columns: 1.1fr 1fr; align-items: center; }
+    .resume :global(.cover) { height: 14rem; }
+    .r-text { padding: 1rem 1.25rem 4.5rem; }
+    .go { top: auto; bottom: 1rem; border: 0; }
   }
-  .resume .eyebrow { color: color-mix(in srgb, var(--paper) 75%, transparent); }
-  .r-title { font: 500 1.1875rem/1.3 var(--font-display); letter-spacing: -0.01em; }
-  .go { position: absolute; right: 1rem; top: 50%; transform: translateY(-50%) rotate(180deg); display: grid; }
-  .resume:active { background: var(--accent-pressed); }
 
   .due { display: flex; align-items: center; gap: 0.75rem; padding: 0.75rem 1rem; margin-bottom: 0.75rem; text-decoration: none; color: var(--ink); }
   .due-n { font: 700 1.625rem/1 var(--font-display); color: var(--accent); }
   .due-t { flex: 1; font: 500 1rem/1.3 var(--font-display); }
 
   .list { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.5rem; }
-  .item { display: grid; gap: 0.5rem; padding: 0.875rem 1rem; text-decoration: none; color: var(--ink); }
+  .item { display: grid; grid-template-columns: 5.75rem minmax(0, 1fr); gap: 0.3rem 0.875rem; padding: 0.625rem; text-decoration: none; color: var(--ink); }
+  .item :global(.cover) { grid-row: 1 / 3; width: 5.75rem; height: 4.3125rem; }
+  .item .title { align-self: end; }
+  .item .meta { align-self: start; }
   .item:active { background: var(--paper-warm); }
   @media (hover: hover) { .item:hover { border-color: var(--rule-strong); } }
-  .title { font: 500 1.0625rem/1.3 var(--font-display); letter-spacing: -0.01em; }
-  .meta { display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap; font-size: 0.8125rem; color: var(--ink-mute); }
-  .tag { padding: 0.15rem 0.45rem; border-radius: 3px; font: 500 0.6875rem/1.3 var(--font-display); letter-spacing: 0.08em; text-transform: uppercase; }
+  .title { font: 500 1.0625rem/1.3 var(--font-display); letter-spacing: -0.01em; overflow-wrap: anywhere; }
+  .meta { display: flex; align-items: center; gap: 0.25rem 0.6rem; flex-wrap: wrap; font-size: 0.875rem; color: var(--ink-mute); }
+  .tag { padding: 0.1rem 0.5rem; border-radius: 6px; font: 500 0.8125rem/1.4 var(--font-display); }
   .tag.all { background: var(--paper-warm); color: var(--ink-soft); }
-  .tag.class { background: var(--st4); color: var(--accent-pressed); }
-  .tag.mine { background: var(--st2); color: var(--ink); }
+  .tag.class, .tag.mine { background: color-mix(in srgb, var(--accent) 12%, transparent); color: var(--accent); }
   .tag.cat { background: var(--paper-warm); color: var(--ink-soft); }
   /* Difficulty: colour + 1/2/3 bars (never colour alone). Not the word-status colours, which mean "how well I know it". */
   .l1 { --lv: var(--lv1); }
   .l2 { --lv: var(--lv2); }
   .l3 { --lv: var(--lv3); }
-  .lvl { display: inline-flex; align-items: center; gap: 0.3rem; padding: 0.1rem 0.45rem; border-radius: 3px; font-weight: 600; color: var(--lv); background: color-mix(in srgb, var(--lv) 12%, transparent); }
+  .lvl { display: inline-flex; align-items: center; gap: 0.3rem; font-weight: 500; color: var(--lv); }
   .bars { display: inline-flex; align-items: flex-end; gap: 2px; height: 0.75em; }
   .bars i { width: 3px; border-radius: 1px; background: currentColor; opacity: 0.25; }
   .bars i:nth-child(1) { height: 40%; } .bars i:nth-child(2) { height: 70%; } .bars i:nth-child(3) { height: 100%; }
   .l1 .bars i:nth-child(-n + 1), .l2 .bars i:nth-child(-n + 2), .l3 .bars i { opacity: 1; }
   .levels { flex-wrap: wrap; overflow: visible; margin-inline: 0; padding-inline: 0; }
-  .levels button { display: inline-flex; align-items: center; gap: 0.35rem; padding-inline: 0.65rem; }
+  .levels button { display: inline-flex; align-items: center; gap: 0.35rem; }
   .levels button[class] { color: var(--lv); }
-  .levels button[aria-pressed='true'][class] { background: var(--lv); border-color: var(--lv); color: var(--paper); }
+  .levels button[aria-pressed='true'][class] { background: var(--lv); color: var(--paper); }
 
   .catpick { display: block; margin-bottom: 0.5rem; }
   .catpick select {
@@ -203,10 +216,10 @@ const resume = texts.filter((x) => x.opened_at && !x.finished_at).sort((a, b) =>
   .chips { display: flex; gap: 0.4rem; overflow-x: auto; margin: 0 -1rem 0.75rem; padding: 0 1rem 0.25rem; scrollbar-width: none; }
   .chips::-webkit-scrollbar { display: none; }
   .chips button {
-    flex: none; min-height: 2.25rem; padding: 0.4rem 0.875rem; border: 1px solid var(--rule-strong); border-radius: var(--r);
-    background: var(--surface); color: var(--ink-soft); font: 500 0.875rem/1 var(--font-display); cursor: pointer; white-space: nowrap;
+    flex: none; min-height: 2.75rem; padding: 0.4rem 0.9375rem; border: 0; border-radius: 22px;
+    background: var(--paper-warm); color: var(--ink-soft); font: 500 0.9375rem/1 var(--font-display); cursor: pointer; white-space: nowrap;
   }
-  .chips button[aria-pressed='true'] { background: var(--accent); border-color: var(--accent); color: var(--paper); }
+  .chips button[aria-pressed='true'] { background: var(--ink); color: var(--paper); }
   .list li[hidden] { display: none; }
 
   .done { display: inline-flex; align-items: center; gap: 0.2rem; color: var(--accent); font-weight: 600; }

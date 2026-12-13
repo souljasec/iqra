@@ -1,6 +1,6 @@
-# Plan: IQRA 2.0 (today: LuteLingoApp)
+# Plan: IQRA 2.0 (before: LuteLingoApp)
 
-Status: **steps 0 and 1 done (2026-12-13). Next: step 2.** Step 1 notes are at the end of "Step 1 in detail". Written 2026-12-13 against v1.5.0. Screen details and reasons are in `LingQ-deep-dive.md`.
+Status: **steps 0, 1 and 2 done (2026-12-13), except trying the screen transitions on real phones. Next: step 3.** Notes are at the end of "Step 1 in detail" and in "Step 2, as built". Written 2026-12-13 against v1.5.0. Screen details and reasons are in `LingQ-deep-dive.md`.
 
 ## 1. Goal
 
@@ -10,7 +10,7 @@ One app where a student picks in Settings what they are learning (English, Vietn
 
 | Question | Decision |
 |---|---|
-| New name | **IQRA**, for the app and the repository (section 3, "New name"). Until that step is done, the code, drafts and parts of this plan still say LuteLingo |
+| New name | **IQRA**, for the app and the repository (section 3, "New name"). The drafts and parts of this plan still say LuteLingo |
 | One app | **IQRA only.** The two school copies are left alone, on version 1.5 |
 | Branding feature | **Legacy.** It stays in the code and keeps working as it does today, because it could be sold to other businesses later. No new work, design or testing for it |
 | Arabic | Added as a fourth language (section 2, "Arabic") |
@@ -211,6 +211,16 @@ Step 6 can run alongside steps 1–5. Languages come before the reader, because 
 - `src/lib/compounds.ts` holds a starter list of Vietnamese compounds. **A native speaker must check it** (step 6).
 - Going back: `scripts/back-to-1.5.sql`. A word deleted in 2.0 comes back there.
 
+### Step 2, as built
+- **Logo:** a reader, drawn as a gold dot over an open book. The letters are drawn too, so no font is needed.
+- **Theme:** all colours and corner sizes are in `src/brand/tokens.css`. A unit test checks text contrast (4.5:1) in both themes.
+- **Covers:** `src/lib/covers.ts`, one scene per topic. Background, crop and direction vary by text, so a big topic like Kids does not look the same everywhere.
+- **Screen transitions:** `src/lib/motion.ts` decides forward, back or fade. Plain CSS does the rest.
+- **Computer:** the side bar replaces the tabs from 768 px.
+- Saved device settings keep the old prefix `lutelingo`, so nobody loses them. GitHub links keep the old address until the repository is renamed.
+- Left for later steps: new home and language menu (3); reader frame, `Aa`, pull-down and swipes (4).
+- **Still to do by you:** try the screen transitions on a real iPhone and Android phone.
+
 ### Step 4 in detail
 As in `LingQ-deep-dive.md`, 4.1 and 4.2: `src/lib/player.ts` (pure, tested) holds the current sentence for both the player and sentence mode; `src/scripts/player.ts` runs the speech. One change: the reader hides the tab bar, so the player sits at the very bottom.
 
@@ -262,5 +272,7 @@ Not needed to start the design check:
 1. **Hosting: settled.** No site of our own. IQRA is free and open source; people run it locally or on their own Cloudflare account.
 2. **Checkers:** who reads the Vietnamese, Indonesian and Arabic texts? Needed for step 6.
 3. **Languages in class:** may students in an English class switch freely? I assume yes.
-4. **Covers:** one picture per topic, or 3–4 for big topics like Kids? Needed for step 2.
-5. **Name check:** trademarks for IQRA. Best done before step 2.
+4. **Covers:** built as one picture per topic with variations. More pictures for Kids can be added later.
+5. **Name check:** trademarks for IQRA are still not checked. Needed before anything is pushed under the new name.
+6. **Recorded audio:** 2.0 plays texts with the device's voice; real recordings are under "Later". Moving them into 2.0 needs a place to store files, a link from text to file, and sentence times for the highlight.
+7. **Arabic texts:** none yet. Only original texts, or ones free to publish, can be used.

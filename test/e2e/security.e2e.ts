@@ -489,6 +489,20 @@ describe('security', { concurrency: false }, () => {
     assert.match(await alice.text('/review'), /Well, it&#39;s up to you\.|Well, it's up to you\./);
   });
 
+  test('the name, and the direction of screen transitions', { skip: !up && 'dev server not running' }, async () => {
+    assert.match(await new Client().text('/login'), /<title>[^<]+ · IQRA: [^<]+<\/title>/, 'visitors see the full name');
+    const home = await alice.text('/');
+    assert.match(home, /<title>[^<]+ · IQRA<\/title>/);
+    assert.ok(!home.includes('cover moving'), 'no cover travels without coming from a text');
+    const id = home.match(/href="\/read\/(\d+)"/)![1];
+    const nav = async (path: string, referer: string) => (await (await alice.req(path, { headers: { referer } })).text()).match(/data-nav="?(\w*)/)?.[1] ?? '';
+    assert.equal(await nav(`/read/${id}`, `${BASE}/`), 'fwd');
+    assert.equal(await nav('/', `${BASE}/read/${id}`), 'back');
+    assert.equal(await nav('/', 'https://elsewhere.test/read/1'), '', 'other sites are ignored');
+    const back = await (await alice.req('/', { headers: { referer: `${BASE}/read/${id}` } })).text();
+    assert.equal(back.match(/cover moving/g)?.length, 1, 'exactly one cover travels back');
+  });
+
   test('T1 theme is saved per account and only known themes are accepted', { skip: !up && 'dev server not running' }, async () => {
     const form = { ui_lang: 'en', text_size: 'medium', speech_rate: 'normal', daily_goal: '20' };
     await bob.req('/account', { form: { ...form, theme: 'dim' } });

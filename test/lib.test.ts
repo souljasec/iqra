@@ -531,3 +531,51 @@ test('interface strings: placeholders filled, the same ones in every language', 
   }
   for (const l of LEARN) assert.ok(language(l).name);
 });
+
+import { readFileSync } from 'node:fs';
+import { cover } from '../src/lib/covers.ts';
+import { cameFrom, leftText, navKind } from '../src/lib/motion.ts';
+
+test('screen transitions: deeper slides forward, shallower back, tabs fade', () => {
+  assert.equal(navKind('/', '/read/5'), 'fwd');
+  assert.equal(navKind('/read/5', '/'), 'back');
+  assert.equal(navKind('/words', '/account'), 'fade');
+  assert.equal(navKind('/admin/', '/admin/classes/3'), 'fwd');
+  assert.equal(navKind('/admin/students/7', '/admin/students'), 'back');
+  assert.equal(navKind('/login', '/signup'), 'fade');
+});
+
+test('the page the user came from: this site only', () => {
+  assert.equal(cameFrom('https://a.test/read/5?x=1', 'https://a.test'), '/read/5');
+  for (const other of [null, '', 'not a url', 'https://b.test/read/5']) assert.equal(cameFrom(other, 'https://a.test'), '');
+  assert.equal(leftText('/read/12'), 12);
+  for (const other of ['', '/', '/read/', '/read/12/x']) assert.equal(leftText(other), 0);
+});
+
+test('covers: every library topic has its own scene, anything else gets the book', () => {
+  const topics = ['Kids', 'World', 'Art', 'Sport', 'Politics', 'Travel', 'Daily Life', 'Jobs', 'Science', 'Tech', 'Food', 'People', 'Legends'];
+  const own = cover('', 4);
+  assert.equal(new Set([own, ...topics.map((c) => cover(c, 4))]).size, topics.length + 1);
+  assert.equal(cover(' kids ', 4), cover('Kids', 4));
+  for (const odd of ['My diary', 'toString', '<script>']) assert.equal(cover(odd, 4), own);
+  assert.equal(new Set([0, 1, 2, 3].map((id) => cover('Kids', id))).size, 4, 'texts of one topic differ');
+});
+
+test('theme colours: text contrast is at least 4.5:1 in both themes', () => {
+  const css = readFileSync(new URL('../src/brand/tokens.css', import.meta.url), 'utf8');
+  const read = (block: string) => Object.fromEntries([...block.matchAll(/--([\w-]+):\s*(#[0-9a-f]{6})/g)].map((m) => [m[1], m[2]]));
+  const [light, dim] = css.split(":root[data-theme='dim']").map(read);
+  const lum = (hex: string) => {
+    const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+  const ratio = (a: string, b: string) => (Math.max(lum(a), lum(b)) + 0.05) / (Math.min(lum(a), lum(b)) + 0.05);
+  const pages = ['paper', 'surface', 'paper-warm'];
+  const pairs = [
+    ...['ink', 'ink-soft', 'ink-mute', 'accent', 'indigo', 'lv1', 'lv2', 'lv3', 'streak', 'vermillion'].flatMap((c) => pages.map((p) => [c, p])),
+    ...['st0', 'st1', 'st2', 'st3', 'st4', 'st5'].map((s) => ['ink', s]),
+    ['paper', 'accent'], ['paper', 'accent-pressed'], ['paper', 'ink'], ['on-saffron', 'saffron'], ['error-ink', 'error-bg'], ['warn-ink', 'warn-bg'], ['warn-ink', 'warn-chip'],
+  ];
+  for (const [name, theme] of Object.entries({ light, dim: { ...light, ...dim } }))
+    for (const [text, back] of pairs) assert.ok(ratio(theme[text], theme[back]) >= 4.5, `${name}: ${text} on ${back} is ${ratio(theme[text], theme[back]).toFixed(2)}`);
+});

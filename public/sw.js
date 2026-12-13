@@ -1,6 +1,6 @@
 // Minimal service worker: makes the app installable and shows an offline page.
 // Pages are never cached (they hold personal data); only the offline page and icons are.
-const CACHE = 'app-v3';
+const CACHE = 'app-v4';
 const OFFLINE = '/brand/offline.html';
 
 // Hosts may redirect offline.html (Cloudflare serves it at /brand/offline). Browsers refuse to show a
