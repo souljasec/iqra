@@ -48,14 +48,14 @@ const rows = current ? await leaderboard(current.id) : [];
 
 <style>
   .chips { display: flex; gap: 0.4rem; overflow-x: auto; margin: 0 -1rem 1rem; padding: 0 1rem; }
-  .chips a { flex: none; padding: 0.5rem 0.875rem; border: 1px solid var(--rule-strong); border-radius: var(--r); background: var(--surface); color: var(--ink-soft); text-decoration: none; font: 500 0.875rem/1 var(--font-display); }
-  .chips a[aria-current='page'] { background: var(--accent); border-color: var(--accent); color: var(--paper); }
+  .chips a { flex: none; display: inline-flex; align-items: center; min-height: 2.75rem; padding: 0 0.9375rem; border-radius: 22px; background: var(--paper-warm); color: var(--ink-soft); text-decoration: none; font: 500 0.9375rem/1 var(--font-display); }
+  .chips a[aria-current='page'] { background: var(--ink); color: var(--paper); }
   .eyebrow { margin: 0.25rem 0 0.75rem; }
   .board { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.5rem; }
   .board li { display: flex; align-items: center; gap: 0.875rem; padding: 0.75rem 1rem; }
   .board li.me { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
   .rank { width: 2rem; height: 2rem; display: grid; place-items: center; border-radius: 50%; font: 700 0.9375rem/1 var(--font-display); color: var(--ink-mute); background: var(--paper-warm); flex: none; }
-  .top .r1 { background: #e6cc86; color: var(--on-saffron); }
+  .top .r1 { background: var(--cv-gold); color: var(--on-saffron); }
   .top .r2 { background: #dfe3e6; color: var(--on-saffron); }
   .top .r3 { background: #e9c3a4; color: var(--on-saffron); }
   .name { flex: 1; min-width: 0; font: 500 1.0625rem/1.3 var(--font-display); overflow-wrap: anywhere; }

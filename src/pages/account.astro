@@ -2,7 +2,9 @@
 import { env } from 'cloudflare:workers';
 import App from '../layouts/App.astro';
 import { LANGS } from '../lib/i18n.ts';
-import { GOALS, RATES, SIZES, THEMES, parsePrefs } from '../lib/prefs.ts';
+import { joinClass } from '../lib/classes.ts';
+import { LEARN, language, meaningLang } from '../lib/languages.ts';
+import { GOALS, RATES, SIZES, THEMES, parsePrefs, type Study } from '../lib/prefs.ts';
 import { rateLimited } from '../lib/auth.ts';
 
 const user = Astro.locals.user!;
@@ -18,14 +20,14 @@ if (Astro.request.method === 'POST' && Astro.url.searchParams.has('join')) {
     : await env.DB.prepare('SELECT id, name FROM classes WHERE join_code = ?').bind(code).first<{ id: number; name: string }>();
   if (!c) joinError = t('signup.errCode');
   else {
-    await env.DB.prepare('INSERT OR IGNORE INTO class_members (class_id, user_id) VALUES (?, ?)').bind(c.id, user.id).run();
+    await env.DB.batch(joinClass(c.id, user.id));
     joined = c.name;
   }
 } else if (Astro.request.method === 'POST') {
-  const p = parsePrefs(await Astro.request.formData());
+  const p = parsePrefs(await Astro.request.formData(), user);
   if (p) {
-    await env.DB.prepare('UPDATE users SET ui_lang = ?, text_size = ?, speech_rate = ?, daily_goal = ?, theme = ? WHERE id = ?')
-      .bind(p.ui_lang, p.text_size, p.speech_rate, p.daily_goal, p.theme, user.id)
+    await env.DB.prepare('UPDATE users SET ui_lang = ?, text_size = ?, speech_rate = ?, daily_goal = ?, theme = ?, learning = ?, meaning = ? WHERE id = ?')
+      .bind(p.ui_lang, p.text_size, p.speech_rate, p.daily_goal, p.theme, p.learning, p.meaning, user.id)
       .run();
     // Redirect so the whole page (tabs, title) re-renders in the new language.
     return Astro.redirect('/account?saved=1');
@@ -36,7 +38,10 @@ const rateKey = user.speech_rate <= RATES.slow ? 'slow' : 'normal';
 const { results: myClasses } = await env.DB.prepare(
   'SELECT c.name FROM classes c JOIN class_members m ON m.class_id = c.id WHERE m.user_id = ? ORDER BY c.name',
 ).bind(user.id).all<{ name: string }>();
-const myGoal = (await env.DB.prepare('SELECT daily_goal FROM users WHERE id = ?').bind(user.id).first<{ daily_goal: number }>())?.daily_goal ?? 20;
+// Read again: joining a class above may just have changed the language.
+const mine = (await env.DB.prepare('SELECT daily_goal, learning, meaning FROM users WHERE id = ?').bind(user.id).first<Study & { daily_goal: number }>())!;
+const meaning = meaningLang(mine.learning, mine.meaning);
+const learningName = { lang: t(`lang.${mine.learning}`) };
 ---
 
 <App title={t('account.title')}>
@@ -59,6 +64,25 @@ const myGoal = (await env.DB.prepare('SELECT daily_goal FROM users WHERE id = ?'
 
   <form method="post" class="settings">
     {saved && <p class="ok" role="status">{t('settings.saved')}</p>}
+
+    <fieldset>
+      <legend>{t('settings.learning')}</legend>
+      <div class="seg">
+        {LEARN.map((l) => (
+          <label><input type="radio" name="learning" value={l} checked={mine.learning === l} /><span lang={l}>{language(l).name}</span></label>
+        ))}
+      </div>
+      <p class="hint">{t('settings.learningHint')}</p>
+    </fieldset>
+
+    <fieldset>
+      <legend>{t('settings.meaning')}</legend>
+      <div class="seg">
+        {LEARN.map((l) => (
+          <label><input type="radio" name="meaning" value={l} checked={meaning === l} /><span lang={l}>{language(l).name}</span></label>
+        ))}
+      </div>
+    </fieldset>
 
     <fieldset>
       <legend>{t('settings.lang')}</legend>
@@ -100,7 +124,7 @@ const myGoal = (await env.DB.prepare('SELECT daily_goal FROM users WHERE id = ?'
       <legend>{t('settings.goal')}</legend>
       <div class="seg goals">
         {GOALS.map((g) => (
-          <label><input type="radio" name="daily_goal" value={g} checked={myGoal === g} /><span><b>{g} XP</b><small>{t(`goal.${g}`)}</small></span></label>
+          <label><input type="radio" name="daily_goal" value={g} checked={mine.daily_goal === g} /><span><b>{g} XP</b><small>{t(`goal.${g}`)}</small></span></label>
         ))}
       </div>
     </fieldset>
@@ -109,14 +133,14 @@ const myGoal = (await env.DB.prepare('SELECT daily_goal FROM users WHERE id = ?'
   </form>
 
   <!-- Per-device: voices come from this phone/laptop, so the choice lives in its localStorage. -->
-  <section class="voice" data-rate={user.speech_rate} data-auto={t('settings.voiceAuto')} data-offline={t('settings.voiceOffline')}>
+  <section class="voice" data-lang={mine.learning} data-sample={language(mine.learning).sample} data-rate={user.speech_rate} data-auto={t('settings.voiceAuto')} data-offline={t('settings.voiceOffline')}>
     <label for="voice">{t('settings.voice')}</label>
     <div class="vrow">
       <select id="voice"></select>
       <button id="voice-test" type="button" class="btn quiet">{t('settings.voiceTest')}</button>
     </div>
-    <p class="hint" id="voice-hint">{t('settings.voiceHint')}</p>
-    <p class="hint" id="voice-none" hidden>{t('settings.voiceNone')}</p>
+    <p class="hint" id="voice-hint">{t('settings.voiceHint', learningName)}</p>
+    <p class="hint" id="voice-none" hidden>{t('settings.voiceNone', learningName)}</p>
   </section>
 
   <section class="install">
@@ -140,23 +164,23 @@ const myGoal = (await env.DB.prepare('SELECT daily_goal FROM users WHERE id = ?'
   .join label { font: 500 0.9375rem/1.3 var(--font-display); }
   .join p { margin: 0; }
   .jrow { display: flex; gap: 0.5rem; }
-  .jrow input { flex: 1; min-width: 0; font: 600 1.0625rem/1.4 ui-monospace, monospace; letter-spacing: 0.1em; text-transform: uppercase; padding: 0.6rem 0.875rem; border: 1px solid var(--rule-strong); border-radius: var(--r); background: var(--surface); }
+  .jrow input { flex: 1; min-width: 0; font: 600 1.0625rem/1.4 ui-monospace, monospace; letter-spacing: 0.1em; text-transform: uppercase; padding: 0.6rem 0.875rem; border: 1px solid var(--rule-strong); border-radius: var(--r); background: var(--surface); color: var(--ink); }
   .jrow input:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
   .settings { display: grid; gap: 1.25rem; padding-bottom: 1.5rem; }
   fieldset { border: 0; padding: 0; margin: 0; }
   legend { font: 500 0.9375rem/1.3 var(--font-display); margin-bottom: 0.5rem; padding: 0; }
-  .seg { display: flex; border: 1px solid var(--rule-strong); border-radius: var(--r); overflow: hidden; }
-  .seg label { flex: 1; position: relative; }
-  .seg label + label { border-left: 1px solid var(--rule-strong); }
+  .seg { display: flex; gap: 2px; padding: 3px; border-radius: 13px; background: var(--paper-warm); }
+  .seg label { flex: 1; position: relative; display: grid; }
   .seg input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
-  .seg span { display: grid; place-items: center; min-height: 2.75rem; padding: 0 0.5rem; background: var(--surface); text-align: center; }
-  .seg input:checked + span { background: var(--ink); color: var(--paper); }
-  .seg input:focus-visible + span { outline: 2px solid var(--indigo); outline-offset: -3px; }
+  .seg span { display: grid; place-items: center; min-height: 2.75rem; padding: 0 0.5rem; border-radius: 10px; color: var(--ink-mute); text-align: center; transition: background-color 0.15s; }
+  .seg input:checked + span { background: var(--surface); color: var(--ink); font-weight: 500; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.18), 0 0 0 1px var(--rule-strong); }
+  .seg input:focus-visible + span { outline: 3px solid var(--accent); outline-offset: -2px; }
+  fieldset .hint { margin: 0.4rem 0 0; }
   .goals span { display: grid; gap: 0.1rem; padding: 0.4rem 0.25rem; }
   .goals b { font: 700 0.9375rem/1.1 var(--font-display); }
   .seg .sample { display: inline-block; width: 1rem; height: 1rem; border-radius: 50%; margin-right: 0.45rem; vertical-align: -0.15rem; border: 1px solid var(--rule-strong); }
-  .sample.light { background: #f8f6ef; }
-  .sample.dim { background: #1c2a2b; }
+  .sample.light { background: #ffffff; }
+  .sample.dim { background: #14181c; }
   .seg span:has(.sample) { display: flex; align-items: center; justify-content: center; }
   .goals small { font-size: 0.75rem; line-height: 1.2; }
   .aa-small { font-size: 0.875rem; }
@@ -176,36 +200,29 @@ const myGoal = (await env.DB.prepare('SELECT daily_goal FROM users WHERE id = ?'
 
 <script>
   import { brand } from '../brand/brand';
-  import { englishVoices, onVoices, pickVoice, saveVoiceURI, savedVoiceURI } from '../scripts/voice.ts';
+  import type { Learn } from '../lib/languages.ts';
+  import { deviceVoices, onVoices, saveVoiceURI, savedVoiceURI, speak } from '../scripts/voice.ts';
 
   const box = document.querySelector<HTMLElement>('.voice')!;
   const select = document.getElementById('voice') as HTMLSelectElement;
+  const lang = box.dataset.lang as Learn;
 
   function fill() {
-    const vs = englishVoices();
+    const vs = deviceVoices(lang);
     document.getElementById('voice-none')!.hidden = vs.length > 0;
     const auto = new Option(box.dataset.auto!, '');
     // Apple names look like "Flo (English (United States))": keep the name, show the region code instead.
     const label = (v: SpeechSynthesisVoice) => `${v.name.replace(/\s*\(.*\)\s*$/, '')} · ${v.lang}${v.localService ? ' · ' + box.dataset.offline : ''}`;
     const opts = vs.map((v) => new Option(label(v), v.voiceURI));
     select.replaceChildren(auto, ...opts);
-    select.value = vs.some((v) => v.voiceURI === savedVoiceURI()) ? savedVoiceURI() : '';
+    const saved = savedVoiceURI(lang);
+    select.value = vs.some((v) => v.voiceURI === saved) ? saved : '';
   }
   onVoices(fill);
 
-  function sample() {
-    const s = window.speechSynthesis;
-    if (!s) return;
-    const u = new SpeechSynthesisUtterance(brand.welcome);
-    u.lang = 'en-US';
-    u.rate = Number(box.dataset.rate) || 0.9;
-    const v = pickVoice();
-    if (v) u.voice = v;
-    s.cancel();
-    s.speak(u);
-  }
+  const sample = () => speak(box.dataset.sample || brand.welcome, lang, Number(box.dataset.rate) || 0.9);
   select.addEventListener('change', () => {
-    saveVoiceURI(select.value);
+    saveVoiceURI(lang, select.value);
     sample();
   });
   document.getElementById('voice-test')!.addEventListener('click', sample);

@@ -17,16 +17,19 @@ export type StudentRow = {
   learning: number;
 };
 
-/** A user's learning counts as SQL columns (known, learning, finished); `u` is the users table. */
-export const COUNTS = `
-    (SELECT count(*) FROM saved_words w WHERE w.user_id = u.id AND ${W.known}) AS known,
-    (SELECT count(*) FROM saved_words w WHERE w.user_id = u.id AND ${W.learning}) AS learning,
+/**
+ * A user's learning counts as SQL columns (known, learning, finished); `u` is the users table.
+ * `only` narrows the words `w`, e.g. to a class's language; without it every language counts.
+ */
+export const counts = (only = '') => `
+    (SELECT count(*) FROM words w WHERE w.user_id = u.id AND ${W.known} ${only}) AS known,
+    (SELECT count(*) FROM words w WHERE w.user_id = u.id AND ${W.learning} ${only}) AS learning,
     (SELECT count(*) FROM progress p WHERE p.user_id = u.id AND p.finished_at IS NOT NULL) AS finished`;
 
 // One row per user with their progress counts. `where` narrows it (e.g. to a class).
 const STUDENTS = `
   SELECT u.id, u.name, u.email, u.role, u.last_active_at, u.created_at,
-    (SELECT count(*) FROM progress p WHERE p.user_id = u.id) AS opened, ${COUNTS}
+    (SELECT count(*) FROM progress p WHERE p.user_id = u.id) AS opened, ${counts()}
   FROM users u`;
 
 export async function studentsInClass(classId: number) {

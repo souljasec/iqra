@@ -4,11 +4,11 @@
 // the last; statuses in lib/terms.ts, words without a status are new.
 // Text from outside sources is only ever set via textContent.
 
-import { pickVoice } from './voice.ts';
+import { speak } from './voice.ts';
 import { brand } from '../brand/brand';
-import { locale } from '../brand/locale';
+import type { Learn } from '../lib/languages.ts';
 import { baseForms } from '../lib/lemma.ts';
-import { exampleBold, googleText, isShortQuery, myMemoryResult, tatoebaExamples, type Example } from '../lib/meanings.ts';
+import { exampleBold, googleText, googleUrl, isShortQuery, myMemoryResult, myMemoryUrl, tatoebaExamples, tatoebaUrl, type Example } from '../lib/meanings.ts';
 import { newParent, parentChoice, savedTerm, scrollFor, sourceSentence, spokenAt, wordParts, type WordPart } from '../lib/sheet.ts';
 import { LEARNING, MAX_PHRASE, isStatus, statusClass, type Status, type Term } from '../lib/terms.ts';
 import { celebrate, xpFeedback } from './celebrate.ts';
@@ -18,6 +18,8 @@ const SPEAKER = $('say').innerHTML; // reuse the server-rendered icon for exampl
 const config = JSON.parse($('sheet').dataset.config!) as {
   rate: number;
   textId: number;
+  lang: Learn; // the text's language
+  meaning: Learn; // the language of meanings
   terms: Record<string, Term>; // the user's terms in this text (+ their parents)
   i18n: Record<'failed' | 'other' | 'listenSentence' | 'textDone', string>;
 };
@@ -47,20 +49,12 @@ function wordSpan(p: WordPart, bold: boolean) {
 }
 
 function say(text: string, el: HTMLElement) {
-  const s = window.speechSynthesis;
-  if (!s || !text) return;
-  const u = new SpeechSynthesisUtterance(text);
-  u.lang = 'en-US';
-  u.rate = config.rate;
-  // The voice chosen in Settings on this device, else an offline US voice (they report word boundaries).
-  const v = pickVoice();
-  if (v) u.voice = v;
   const spans = [...el.querySelectorAll<HTMLElement>('.tw')];
-  u.onboundary = (e) => markSpoken(spans, e);
-  u.onend = u.onerror = unmark;
   unmark();
-  s.cancel();
-  s.speak(u);
+  speak(text, config.lang, config.rate, (u) => {
+    u.onboundary = (e) => markSpoken(spans, e);
+    u.onend = u.onerror = unmark;
+  });
 }
 
 /** Marks the word being spoken (word boundaries only; some voices also report sentences). */
@@ -77,23 +71,23 @@ const unmark = () => document.querySelectorAll('.tw.now').forEach((x) => x.class
 // Direct lookups from the phone: used when the server's sources refuse Cloudflare's shared IPs (429).
 // Each phone has its own IP, like the Lute panel had. Results are not written to the shared cache.
 async function translateHere(q: string): Promise<{ vi: string; alts: string[] }> {
-  const g = await fetch('https://clients5.google.com/translate_a/t?client=dict-chrome-ex&sl=en&tl=' + locale.translateTo + '&q=' + encodeURIComponent(q))
+  const g = await fetch(googleUrl(q, config.lang, config.meaning))
     .then(async (r) => googleText(await r.json()))
     .catch(() => ''); // blocked, offline or not JSON: try MyMemory
   if (g) return { vi: g, alts: [] };
-  const r = await fetch('https://api.mymemory.translated.net/get?langpair=en|' + locale.translateTo + '&q=' + encodeURIComponent(q));
+  const r = await fetch(myMemoryUrl(q, config.lang, config.meaning));
   return { vi: myMemoryResult(await r.json()).main, alts: [] };
 }
 
 /** The server's translation, or null when it refused or failed. Not logged in: off to the login page. */
 async function serverTranslation(q: string): Promise<{ vi?: string; alts?: string[] } | null> {
-  const r = await fetch('/api/translate?q=' + encodeURIComponent(q)).catch(() => null);
+  const r = await fetch(`/api/translate?lang=${config.lang}&q=${encodeURIComponent(q)}`).catch(() => null);
   if (r?.status === 401) location.assign('/login');
   return r?.ok ? r.json() : null;
 }
 
 const saveTerm = (body: { term: string; translation: string; status: Status; parent?: string; sentence?: string }) =>
-  fetch('/api/words', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+  fetch('/api/words', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ...body, lang: config.lang }) });
 
 /** Server first; when its sources refuse Cloudflare's IPs, straight from this phone. Null when both fail. */
 async function lookUp(q: string) {
@@ -136,8 +130,6 @@ function showFailed() {
   $('vi').textContent = config.i18n.failed;
 }
 
-const TATOEBA = { vi: 'vie', id: 'ind' }[locale.translateTo];
-
 async function examples(q: string) {
   const box = $('ex');
   box.hidden = true;
@@ -152,27 +144,28 @@ async function examples(q: string) {
 
 /** Example sentences for a word; none when Tatoeba is unreachable (examples are optional). */
 const tatoeba = (q: string): Promise<Example[]> =>
-  fetch('https://api.tatoeba.org/unstable/sentences?lang=eng&sort=relevance&limit=20&trans:lang=' + TATOEBA + '&q=' + encodeURIComponent(q))
-    .then(async (r) => tatoebaExamples((await r.json()).data, TATOEBA))
+  fetch(tatoebaUrl(q, config.lang, config.meaning))
+    .then(async (r) => tatoebaExamples((await r.json()).data, config.meaning))
     .catch(() => []);
 
-/** One example: a speaker button, the English sentence (looked-up words in bold) and its translation. */
+/** One example: a speaker button, the sentence (looked-up words in bold) and its translation. */
 function exampleRow(x: Example, isBold: (t: string) => boolean) {
   const row = document.createElement('div');
   row.className = 'exi';
-  const en = document.createElement('div');
-  en.className = 'en';
-  words(en, x.en, isBold);
+  const src = document.createElement('div');
+  src.className = 'src';
+  src.lang = config.lang;
+  words(src, x.text, isBold);
   const b = document.createElement('button');
   b.className = 'icon-btn small';
   b.innerHTML = SPEAKER;
   b.setAttribute('aria-label', config.i18n.listenSentence);
-  b.onclick = () => say(x.en, en);
+  b.onclick = () => say(x.text, src);
   const tr = document.createElement('div');
   tr.className = 'tr';
   tr.textContent = x.tr;
   const col = document.createElement('div');
-  col.append(en, tr);
+  col.append(src, tr);
   row.append(b, col);
   return row;
 }
@@ -233,7 +226,7 @@ function showLinked(parent: string) {
 /** One chip per suggested base word; a tap links it. */
 function showSuggestions(term: string) {
   $('parent-chips').replaceChildren(
-    ...baseForms(term).map((base) => {
+    ...baseForms(term, config.lang).map((base) => {
       const c = document.createElement('button');
       c.className = 'chip';
       c.textContent = base;
@@ -304,7 +297,7 @@ async function setStatus(s: Status) {
 
 async function removeTerm() {
   const term = current.toLowerCase();
-  const r = await fetch('/api/words?term=' + encodeURIComponent(term), { method: 'DELETE' });
+  const r = await fetch(`/api/words?lang=${config.lang}&term=${encodeURIComponent(term)}`, { method: 'DELETE' });
   if (!r.ok) return;
   delete config.terms[term];
   recolour(term, undefined);
@@ -360,6 +353,7 @@ function openSheet(a: HTMLElement, b: HTMLElement = a) {
 const panel = document.querySelector<HTMLElement>('#sheet .panel')!;
 // Computer: the sheet is a side panel instead of a bottom dock (CSS media query in read/[id]).
 const side = matchMedia('(min-width: 60rem) and (pointer: fine)');
+const calm = matchMedia('(prefers-reduced-motion: reduce)');
 const dockHeight = () => ($('sheet').hidden || side.matches ? 0 : panel.offsetHeight);
 new ResizeObserver(() => {
   document.body.style.paddingBottom = dockHeight() ? dockHeight() + 'px' : '';
@@ -372,7 +366,7 @@ function keepVisible(a: HTMLElement, b: HTMLElement) {
   // Examples load a moment later and grow the sheet, so keep clear of its full height (56vh).
   const limit = innerHeight - (side.matches ? 0 : Math.max(dockHeight(), innerHeight * 0.56)) - 16;
   const by = scrollFor(top, bottom, header, limit);
-  if (by) scrollBy({ top: by, behavior: 'smooth' });
+  if (by) scrollBy({ top: by, behavior: calm.matches ? 'auto' : 'smooth' });
 }
 
 /** A tap inside a saved phrase opens the whole phrase, as in Lute. */
@@ -625,8 +619,8 @@ $('zoom-out').addEventListener('click', () => setZoom(zoom - 0.1));
 $('zoom-in').addEventListener('click', () => setZoom(zoom + 0.1));
 
 const setSide = (px: number) => {
-  // Panel 300px..60% of the window, and the text always keeps at least ~480px.
-  const w = Math.round(Math.max(300, Math.min(px, innerWidth * 0.6, innerWidth - 560)));
+  // Panel 300px..60% of the window, and the text always keeps at least ~480px beside the side bar.
+  const w = Math.round(Math.max(300, Math.min(px, innerWidth * 0.6, innerWidth - 650)));
   root.style.setProperty('--side', w + 'px');
   return w;
 };

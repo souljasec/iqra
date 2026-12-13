@@ -1,3 +1,5 @@
+import type { Learn } from './languages.ts';
+
 // Base-word suggestions for Lute-style parent terms ("went" → "go", "cities" → "city").
 // No dictionary: common irregular forms plus suffix rules. These are suggestions the student
 // confirms with a tap, so an occasional wrong guess is harmless.
@@ -43,8 +45,11 @@ const RULES: [RegExp, (w: string) => string[]][] = [
   [/(ing|ed)$/, verbBases],
 ];
 
-/** Up to three base-form candidates for a word, best first; [] when it already looks like a base form. */
-export function baseForms(word: string): string[] {
+/** Base-form candidates for a word. Only English has rules; in other languages the student links by hand. */
+export const baseForms = (word: string, lang: Learn): string[] => (lang === 'en' ? englishBases(word) : []);
+
+/** Up to three candidates, best first; [] when the word already looks like a base form. */
+function englishBases(word: string): string[] {
   const lower = word.toLowerCase();
   const w = lower.replace(/['’]s$/, '');
   if (w !== lower && w.length > 1) return [w]; // possessive: "Tom's" → "tom"

@@ -1,0 +1,85 @@
+// The languages a student can learn, and what the app must know about each (pure).
+// To add one: an entry here, its names in i18n.ts ('lang.xx'), and its texts.
+import { locale } from '../brand/locale.ts';
+
+export type Language = {
+  /** The language's own name. */
+  name: string;
+  /** Speech language, also the region preferred among the device's voices. */
+  speech: string;
+  /** How device voices may write this language's code (old Androids say "in" for Indonesian). */
+  voiceCodes: string[];
+  /** Voices preferred when the student has not chosen one, best first. */
+  voices: string[];
+  /** Spoken by the voice test in Settings; English uses the brand pack's welcome. */
+  sample: string;
+  /** Tatoeba's language code. */
+  tatoeba: string;
+  /** Abbreviations that stay one word and don't end a sentence; regex, dots are literal. */
+  abbreviations: string[];
+  /** Hyphenated words are one word ("anak-anak"). */
+  hyphens: boolean;
+};
+
+const LANGUAGES = {
+  en: {
+    name: 'English',
+    speech: 'en-US',
+    voiceCodes: ['en'],
+    // iPhone/Mac, Windows Edge. Android has no fixed name, so it falls through to the phone's own
+    // default voice. Not "Google US English": it is online-only on desktop Chrome and does not
+    // report word boundaries (no highlighting).
+    voices: ['Samantha', 'Microsoft Aria', 'Microsoft Jenny'],
+    sample: '',
+    tatoeba: 'eng',
+    // Lute's English exceptions minus "in." and "No.", which end sentences far more often than
+    // they abbreviate in learner texts ("Come in.", "No.").
+    abbreviations: ['Mrs.', 'Mr.', 'Dr.', 'Vds.', 'Vd.', 'U.S.', 'St.', 'pp.', 'Jr.', 'p.m.', 'a.m.', 'Inc.', 'Gov.', 'Rep.', 'Ms.', 'Sen.', 'Co.'],
+    hyphens: false,
+  },
+  vi: {
+    name: 'Tiếng Việt',
+    speech: 'vi-VN',
+    voiceCodes: ['vi'],
+    voices: ['Linh', 'Microsoft HoaiMy'],
+    sample: 'Xin chào! Chúng ta cùng đọc tiếng Việt nhé.',
+    tatoeba: 'vie',
+    abbreviations: ['TP.', 'Tp.', 'PGS.', 'GS.', 'ThS.', 'TS.', 'BS.'],
+    hyphens: false,
+  },
+  id: {
+    name: 'Bahasa Indonesia',
+    speech: 'id-ID',
+    voiceCodes: ['id', 'in'],
+    voices: ['Damayanti', 'Microsoft Gadis'],
+    sample: 'Halo! Mari kita membaca dalam bahasa Indonesia.',
+    tatoeba: 'ind',
+    abbreviations: ['Bpk.', 'Sdr.', 'Dr.', 'dr.', 'Drs.', 'Prof.', 'Jl.'],
+    hyphens: true,
+  },
+} satisfies Record<string, Language>;
+
+export type Learn = keyof typeof LANGUAGES;
+export const LEARN = Object.keys(LANGUAGES) as Learn[];
+export const language = (lang: Learn): Language => LANGUAGES[lang];
+export const isLearn = (v: unknown): v is Learn => typeof v === 'string' && Object.hasOwn(LANGUAGES, v);
+
+/** The language of an API request: English when absent (pages opened before 2.0), null when unknown. */
+export const requestLang = (v: unknown): Learn | null => {
+  const lang = v ?? 'en';
+  return isLearn(lang) ? lang : null;
+};
+
+/** A chosen language, or the one it had. */
+export const langOr = (v: unknown, current: Learn): Learn => (isLearn(v) ? v : current);
+
+/**
+ * The language meanings are shown in for words of `lang`. `chosen` is the student's setting, '' =
+ * this copy's default. It is never `lang` itself: then English, or the default for English words.
+ * The setting itself stays as chosen, so switching back brings the old meanings language back.
+ */
+export function meaningLang(lang: Learn, chosen: string): Learn {
+  const want = langOr(chosen, locale.translateTo);
+  if (want !== lang) return want;
+  return lang === 'en' ? locale.translateTo : 'en';
+}

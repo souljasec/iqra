@@ -1,8 +1,11 @@
 ---
 import App from '../../layouts/App.astro';
+import Cover from '../../components/Cover.astro';
 import Icon from '../../components/Icon.astro';
 import { getProgress, getText, markOpened, termsFor } from '../../lib/texts.ts';
 import { canEdit } from '../../lib/text-policy.ts';
+import { compoundsOf } from '../../lib/compounds.ts';
+import { meaningLang } from '../../lib/languages.ts';
 import { findPhrases, parse, termOf, wordsOf, type Token } from '../../lib/tokenize.ts';
 import { IGNORED, KNOWN, LEARNING, statusClass } from '../../lib/terms.ts';
 
@@ -12,14 +15,16 @@ const text = await getText(user, Number(Astro.params.id));
 if (!text) return new Response(t('read.notFound'), { status: 404 });
 await markOpened(user, text.id);
 
-const paras = parse(text.body);
-const [terms, progress] = await Promise.all([termsFor(user, wordsOf(paras)), getProgress(user, text.id)]);
+const paras = parse(text.body, text.lang);
+const [terms, progress] = await Promise.all([termsFor(user, text.lang, wordsOf(paras)), getProgress(user, text.id)]);
 const finished = !!progress?.finished_at;
-const phrases = new Set(Object.keys(terms).filter((k) => k.includes(' ')));
+const meaning = meaningLang(text.lang, user.meaning);
+// Saved phrases, and the language's multi-part words (saved or not), are shown and tapped as one.
+const phrases = new Set([...compoundsOf(text.lang), ...Object.keys(terms).filter((k) => k.includes(' '))]);
 
 const cls = (term: string) => statusClass(terms[term]?.s);
 
-// A sentence becomes a list of items: single tokens, or a saved phrase holding its tokens.
+// A sentence becomes a list of items: single tokens, or a phrase holding its tokens.
 type Item = { tok: Token } | { phrase: string; toks: Token[] };
 const items = (sentence: Token[]): Item[] => {
   const out: Item[] = [];
@@ -36,6 +41,8 @@ const items = (sentence: Token[]): Item[] => {
 const config = {
   rate: user.speech_rate,
   textId: text.id,
+  lang: text.lang,
+  meaning,
   terms,
   i18n: {
     failed: t('read.failed'),
@@ -62,7 +69,12 @@ const config = {
   </span>
   </div>
 
-  <article id="text" lang="en">
+  <div class="ttl">
+    <Cover category={text.category} id={text.id} moving />
+    <h2 lang={text.lang}>{text.title}</h2>
+  </div>
+
+  <article id="text" lang={text.lang}>
     {
       paras.map((para) => (
         <p>
@@ -100,14 +112,14 @@ const config = {
 
   <div id="sheet" hidden data-config={JSON.stringify(config)}>
     <div class="resizer" role="separator" aria-orientation="vertical" aria-label={t('read.resize')} title={t('read.resize')}></div>
-    <section class="panel" role="dialog" aria-modal="false" aria-labelledby="term">
+    <section class="panel sheet" role="dialog" aria-modal="false" aria-labelledby="term">
       <div class="grip" data-close aria-hidden="true"></div>
       <button class="close" data-close aria-label={t('read.close')}><Icon name="close" /></button>
       <div class="head">
         <button id="say" class="icon-btn" aria-label={t('read.listen')}><Icon name="speaker" /></button>
-        <span id="term" lang="en"></span>
+        <span id="term" lang={text.lang}></span>
       </div>
-      <p id="vi" class="vi" aria-live="polite"></p>
+      <p id="vi" class="vi" lang={meaning} aria-live="polite"></p>
       <p id="alts" class="alts"></p>
 
       <div id="status-box" hidden>
@@ -127,7 +139,7 @@ const config = {
       <div id="parent-box" hidden>
         <p id="parent-linked" class="parent-linked" hidden>
           <span class="eyebrow">{t('parent.label')}</span>
-          <span id="parent-text" lang="en"></span>
+          <span id="parent-text" lang={text.lang}></span>
           <button id="parent-unlink" class="link">{t('parent.unlink')}</button>
         </p>
         <div id="parent-pick" class="parent-pick" hidden>
@@ -135,7 +147,7 @@ const config = {
           <span id="parent-chips"></span>
           <button id="parent-other" class="link">{t('parent.other')}</button>
           <form id="parent-form" hidden>
-            <input id="parent-input" type="text" lang="en" autocapitalize="none" placeholder={t('parent.placeholder')} aria-label={t('parent.label')} />
+            <input id="parent-input" type="text" lang={text.lang} autocapitalize="none" placeholder={text.lang === 'en' ? t('parent.placeholder') : undefined} aria-label={t('parent.label')} />
             <button class="btn small">{t('parent.link')}</button>
           </form>
         </div>
@@ -156,17 +168,21 @@ const config = {
 
   .legend { list-style: none; display: flex; flex-wrap: wrap; gap: 0.35rem 1rem; padding: 0; margin: 0.25rem 0 1.25rem; font-size: 0.8125rem; color: var(--ink-mute); }
   .legend li { display: inline-flex; align-items: center; gap: 0.4rem; }
+  .ttl { display: flex; align-items: center; gap: 0.875rem; margin-bottom: 1.125rem; }
+  .ttl .cover { width: 76px; height: 76px; border-radius: var(--r-card); }
+  .ttl h2 { font-size: 1.6875rem; text-wrap: balance; overflow-wrap: anywhere; }
+
   .sw { width: 18px; height: 12px; border-radius: 3px; display: inline-block; }
   .sw.ramp { background: linear-gradient(90deg, var(--st1), var(--st2), var(--st3), var(--st4), var(--st5)); }
   .sw.known { border: 1px solid var(--rule-strong); }
 
   .tools { display: flex; align-items: flex-start; justify-content: space-between; gap: 0.75rem; }
   .zoom { display: flex; gap: 0.4rem; flex: none; margin-top: -0.25rem; }
-  .zoom .icon-btn { width: 40px; height: 40px; font: 600 0.9375rem/1 var(--font-display); }
+  .zoom .icon-btn { font: 600 0.9375rem/1 var(--font-display); }
   .side-empty { display: none; }
 
   #text {
-    font: 400 calc(var(--read-size, 1.25rem) * var(--zoom, 1))/1.85 var(--font-body);
+    font: 400 calc(var(--read-size, 1.25rem) * var(--zoom, 1))/1.95 var(--font-body);
     color: var(--ink);
     /* Taps and long-presses select words; the phone's own text selection would fight that. */
     -webkit-user-select: none;
@@ -174,11 +190,14 @@ const config = {
     -webkit-touch-callout: none;
   }
   #text p { margin: 0 0 1.1em; }
-  .w, .mw { border-radius: 3px; cursor: pointer; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
-  .w { padding: 0.05em 0.04em; }
-  .mw .w { padding: 0; }
-  .w.sel, .mw.sel { background: var(--saffron) !important; color: var(--on-saffron); }
-  .w.start { background: var(--saffron); outline: 2px solid var(--ink); color: var(--on-saffron); }
+  .w, .mw { border-radius: 5px; cursor: pointer; transition: background-color 0.3s; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+  .w { padding: 0.13em 0.05em; margin: 0 -0.05em; }
+  .mw { padding: 0.13em 0.05em; margin: 0 -0.05em; }
+  .mw .w { padding: 0; margin: 0; }
+  /* The selection is an outline, so a word keeps its level colour while its panel is open. */
+  .w.sel, .mw.sel, .w.start { outline: 2px solid var(--ink); }
+  .mw.sel .w.sel { outline: 0; }
+  .w.start { outline-style: dashed; }
   .end { text-align: center; margin-top: 1.25rem; }
 
   .finish { margin-top: 2rem; padding: 1.25rem; display: grid; gap: 0.75rem; text-align: center; }
@@ -188,7 +207,7 @@ const config = {
   #unfinish { justify-self: center; }
 
   #pick {
-    position: fixed; left: 0; right: 0; z-index: 30;
+    position: fixed; left: var(--rail); right: 0; z-index: 30;
     bottom: calc(var(--tabs-h) + var(--safe-b));
     display: flex; align-items: center; justify-content: space-between; gap: 1rem;
     padding: 0.5rem 1rem;
@@ -196,24 +215,17 @@ const config = {
     font: 500 1rem/1.3 var(--font-display);
   }
   #pick[hidden] { display: none; }
-  #pick .btn { color: var(--paper); border-color: rgba(248, 246, 239, 0.4); min-height: 2.5rem; padding: 0.5rem 1rem; }
+  #pick .btn { color: var(--paper); border-color: color-mix(in srgb, var(--paper) 40%, transparent); min-height: 2.75rem; padding: 0.5rem 1rem; }
 
   /* A dock, not a modal: the text above stays tappable, so the next word can be tapped directly. */
-  #sheet { position: fixed; left: 0; right: 0; bottom: 0; z-index: 50; pointer-events: none; }
+  #sheet { position: fixed; left: var(--rail); right: 0; bottom: 0; z-index: 50; pointer-events: none; }
   #sheet[hidden] { display: none; }
   .panel {
     pointer-events: auto;
     max-width: 42rem; margin: 0 auto;
     max-height: 56vh; overflow-y: auto; overscroll-behavior: contain;
-    box-shadow: 0 -1px 0 var(--rule);
-    background: var(--paper);
-    border-top: 3px solid var(--accent);
     padding: 0.5rem 1.25rem calc(1.5rem + env(safe-area-inset-bottom, 0px));
-    animation: up 0.18s ease-out;
   }
-  @keyframes up { from { transform: translateY(24px); opacity: 0.6; } }
-  @media (prefers-reduced-motion: reduce) { .panel { animation: none; } }
-  .grip { width: 40px; height: 4px; border-radius: 2px; background: var(--rule-strong); margin: 0.25rem auto 0.75rem; }
   .close { position: absolute; top: 0.5rem; right: 0.5rem; width: 44px; height: 44px; display: grid; place-items: center; border: 0; background: none; color: var(--ink-mute); cursor: pointer; }
   .head { display: flex; align-items: center; gap: 0.75rem; padding-right: 2.5rem; }
   #term { font: 500 1.375rem/1.35 var(--font-body); }
@@ -225,14 +237,14 @@ const config = {
 
   #status-box { margin: 0.25rem 0 1rem; }
   #status-box[hidden] { display: none; }
-  .status { display: grid; grid-template-columns: repeat(5, 1fr) 2.2fr; border: 1px solid var(--rule-strong); border-radius: var(--r); overflow: hidden; }
-  .status button { min-height: 2.75rem; border: 0; border-left: 1px solid var(--rule); font: 600 1rem/1 var(--font-display); color: var(--ink); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 0.3rem; }
-  .status button:first-child { border-left: 0; }
-  .status button.known { background: var(--surface); font-size: 0.875rem; }
-  .status button[aria-pressed='true'] { box-shadow: inset 0 0 0 3px var(--ink); }
+  .status { display: grid; grid-template-columns: repeat(5, 1fr) 2.2fr; gap: 5px; }
+  .status button { min-height: 3rem; border: 0; border-radius: var(--r); transition: transform 0.12s; font: 600 1rem/1 var(--font-display); color: var(--ink); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 0.3rem; }
+  .status button:active { transform: scale(0.94); }
+  .status button.known { background: var(--paper-warm); font-size: 0.9375rem; }
+  .status button[aria-pressed='true'] { box-shadow: inset 0 0 0 2.5px var(--ink); }
   .status-sub { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; margin-top: 0.35rem; }
   .status-sub .hint { font-size: 0.8125rem; }
-  .link { border: 0; background: none; color: var(--indigo); font: 500 0.875rem/1 var(--font-body); padding: 0.6rem 0.4rem; cursor: pointer; text-decoration: underline; }
+  .link { border: 0; background: none; color: var(--indigo); font: 500 0.9375rem/1 var(--font-body); min-height: 44px; padding: 0.6rem 0.4rem; cursor: pointer; text-decoration: underline; }
   .link[aria-pressed='true'] { color: var(--ink); font-weight: 700; text-decoration: none; }
 
   #parent-box { margin: 0 0 1rem; }
@@ -242,15 +254,15 @@ const config = {
   #parent-text { font-size: 1.0625rem; }
   #parent-text b { font-weight: 600; }
   #parent-chips { display: contents; }
-  .chip { min-height: 2.25rem; padding: 0.35rem 0.75rem; border: 1px solid var(--rule-strong); border-radius: var(--r); background: var(--surface); font: 500 0.9375rem/1 var(--font-body); color: var(--ink); cursor: pointer; }
+  .chip { min-height: 2.75rem; padding: 0.35rem 0.9375rem; border: 0; border-radius: 22px; background: var(--paper-warm); font: 500 0.9375rem/1 var(--font-body); color: var(--ink); cursor: pointer; }
   #parent-form { display: flex; gap: 0.5rem; width: 100%; }
-  #parent-input { flex: 1; min-width: 0; font: 400 1rem/1.4 var(--font-body); padding: 0.5rem 0.75rem; border: 1px solid var(--rule-strong); border-radius: var(--r); background: var(--surface); }
+  #parent-input { flex: 1; min-width: 0; font: 400 1rem/1.4 var(--font-body); padding: 0.5rem 0.75rem; border: 1px solid var(--rule-strong); border-radius: var(--r); background: var(--surface); color: var(--ink); }
 
   #ex { margin-top: 1.25rem; padding-top: 1rem; border-top: 1px solid var(--rule); }
   #ex .eyebrow { margin-bottom: 0.75rem; }
   .exi { display: flex; gap: 0.75rem; margin-bottom: 1rem; align-items: flex-start; }
-  .en { font-size: 1.125rem; }
-  .en b { color: var(--indigo); }
+  .src { font-size: 1.125rem; }
+  .src b { color: var(--indigo); }
   .tr { color: var(--ink-mute); }
   .tw { border-radius: 3px; }
   .tw.now { background: var(--saffron); color: var(--on-saffron); }
@@ -260,14 +272,15 @@ const config = {
   @media (min-width: 60rem) and (pointer: fine) {
     /* Size buttons stay reachable however big the text gets. */
     .tools { position: sticky; top: var(--top-h, 4.5rem); z-index: 5; background: var(--paper); margin: -1.5rem 0 0; padding: 1.25rem 0 0.25rem; }
+    .top:has(~ main #text) { border-bottom: 1px solid var(--rule); }
     main:has(#text) { max-width: none; margin: 0; padding: 1.5rem calc(var(--side, 26rem) + 2.5rem) 2rem 2.5rem; }
     #sheet, .side-empty {
       position: fixed; right: 0; left: auto; width: var(--side, 26rem);
       top: var(--top-h, 4.5rem); bottom: calc(var(--tabs-h) + var(--safe-b));
-      border-left: 1px solid var(--rule-strong);
+      border-left: 1px solid var(--rule);
     }
     #sheet[hidden] ~ .side-empty { display: block; margin: 0; padding: 2rem 1.75rem; }
-    .panel { max-width: none; max-height: none; height: 100%; margin: 0; border-top: 0; box-shadow: none; padding: 1.25rem 1.75rem 2rem; animation: none; }
+    .panel { max-width: none; max-height: none; height: 100%; margin: 0; border-radius: 0; box-shadow: none; padding: 1.25rem 1.75rem 2rem; animation: none; }
     .grip { display: none; }
     .resizer { display: block; position: absolute; left: -5px; top: 0; bottom: 0; width: 10px; cursor: col-resize; pointer-events: auto; z-index: 1; }
     .resizer::after { content: ''; position: absolute; left: 3px; top: 50%; width: 4px; height: 3rem; margin-top: -1.5rem; border-radius: 2px; background: var(--rule-strong); }

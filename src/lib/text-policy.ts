@@ -1,10 +1,11 @@
 // Who may edit a text, what the edit form may set, and who owns the result. Pure: the edit page
 // does the queries and passes in what these decisions need.
 import type { Key } from './i18n.ts';
+import { langOr, type Learn } from './languages.ts';
 
 type Who = { id: number; role: 'student' | 'admin' };
 export type Visibility = 'all' | 'classes' | 'private';
-export type TextForm = { title: string; body: string; visibility: string; classIds: number[]; category: string; level: number };
+export type TextForm = { title: string; body: string; visibility: string; classIds: number[]; category: string; level: number; lang: Learn };
 
 export const MAX_BODY = 20_000; // characters
 export const MAX_OWN_TEXTS = 200; // per student (THREATS.md D2)
@@ -23,7 +24,7 @@ export const visibilityOptions = (isAdmin: boolean): readonly Visibility[] => (i
  */
 export function parseTextForm(
   f: URLSearchParams | FormData,
-  ctx: { visibility: readonly Visibility[]; classIds: Set<number>; foreign: boolean; current: { visibility: string; classIds: number[] } },
+  ctx: { visibility: readonly Visibility[]; classIds: Set<number>; foreign: boolean; current: { visibility: string; classIds: number[]; lang: Learn } },
 ): TextForm {
   let { visibility, classIds } = ctx.current;
   if (!ctx.foreign) {
@@ -39,6 +40,7 @@ export function parseTextForm(
     category: String(f.get('category') ?? '').trim().slice(0, 40),
     // Level is optional for everyone (0 = not set), so students can tag their own texts too.
     level: Math.min(3, Math.max(0, Number(f.get('level')) || 0)),
+    lang: langOr(f.get('lang'), ctx.current.lang),
   };
 }
 

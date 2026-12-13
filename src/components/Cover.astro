@@ -1,0 +1,7 @@
+---
+/** A text's cover. `moving` marks the one cover on the page that travels between list and reader. */
+import { cover } from '../lib/covers.ts';
+interface Props { category: string; id: number; moving?: boolean }
+const { category, id, moving = false } = Astro.props;
+---
+<span class:list={['cover', { moving }]} set:html={cover(category, id)} />

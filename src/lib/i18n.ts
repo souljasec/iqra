@@ -1,15 +1,17 @@
-// Interface strings. To add a language: add its code to ALL and INTL and a dictionary with the same keys.
-import { locale } from '../brand/locale.ts';
+// Interface strings. To add a language: add its code to LANGS and INTL and a dictionary with the same keys.
+// {lang} in a string is the name of the language being learned ('lang.xx').
 
-const ALL = { vi: 'Tiếng Việt', id: 'Bahasa Indonesia', en: 'English' } as const;
-export type Lang = keyof typeof ALL;
-/** Interface languages this copy offers: the language it translates into, and English. */
-export const LANGS: Partial<Record<Lang, string>> = { [locale.translateTo]: ALL[locale.translateTo], en: ALL.en };
-export const isLang = (s: unknown): s is Lang => typeof s === 'string' && s in LANGS;
+/** Interface languages. */
+export const LANGS = { vi: 'Tiếng Việt', id: 'Bahasa Indonesia', en: 'English' } as const;
+export type Lang = keyof typeof LANGS;
+export const isLang = (s: unknown): s is Lang => typeof s === 'string' && Object.hasOwn(LANGS, s);
 /** Date formatting locale per interface language. */
 export const INTL: Record<Lang, string> = { vi: 'vi-VN', id: 'id-ID', en: 'en-GB' };
 
 const vi = {
+  'app.title': 'Học ngôn ngữ',
+  'app.description': 'Ứng dụng đọc để học ngôn ngữ',
+  'app.tagline': 'Học ngôn ngữ qua việc đọc',
   'tab.library': 'Thư viện',
   'tab.account': 'Cài đặt',
   'back': 'Quay lại',
@@ -23,7 +25,7 @@ const vi = {
   'login.locked': 'Tài khoản tạm khoá 15 phút vì nhập sai mật khẩu quá nhiều lần. Hãy thử lại sau hoặc nhờ giáo viên đặt lại mật khẩu.',
 
   'signup.title': 'Tạo tài khoản',
-  'signup.intro': 'Đọc tiếng Anh, chạm vào từ để xem nghĩa tiếng Việt.',
+  'signup.intro': 'Đọc bằng ngôn ngữ bạn muốn học, chạm vào từ để xem nghĩa.',
   'signup.name': 'Họ tên',
   'signup.password': 'Mật khẩu',
   'signup.passwordHint': 'Ít nhất 8 ký tự.',
@@ -69,6 +71,14 @@ const vi = {
   'account.name': 'Họ tên',
   'account.role': 'Vai trò',
   'account.admin': 'Quản trị viên',
+  'lang.en': 'tiếng Anh',
+  'lang.vi': 'tiếng Việt',
+  'lang.id': 'tiếng Indonesia',
+  'settings.learning': 'Tôi đang học',
+  'settings.learningHint': 'Bài đọc, từ vựng và trò chơi theo ngôn ngữ này. Từ bạn đã lưu ở ngôn ngữ khác vẫn được giữ.',
+  'settings.meaning': 'Xem nghĩa bằng',
+  'texts.lang': 'Ngôn ngữ của bài đọc',
+  'admin.classLang': 'Ngôn ngữ của lớp',
   'settings.lang': 'Ngôn ngữ giao diện',
   'settings.size': 'Cỡ chữ khi đọc',
   'settings.rate': 'Tốc độ đọc',
@@ -85,7 +95,7 @@ const vi = {
   'logout': 'Đăng xuất',
   'privacy.title': 'Chính sách bảo mật',
   'about.title': 'Giới thiệu ứng dụng',
-  'credit': 'Phát triển bởi <a href="https://github.com/souljasec" target="_blank" rel="noopener">souljasec</a> · Mã nguồn mở <a href="https://github.com/souljasec/LuteLingoApp" target="_blank" rel="noopener">AGPL-3.0</a>',
+  'credit': 'Phát triển bởi <a href="https://github.com/souljasec" target="_blank" rel="noopener">souljasec</a> · Mã nguồn mở <a href="https://github.com/souljasec/iqra" target="_blank" rel="noopener">AGPL-3.0</a>',
   'tab.words': 'Từ của tôi',
   'tab.admin': 'Quản lý',
   'read.save': '＋ Lưu từ',
@@ -101,8 +111,8 @@ const vi = {
   'texts.new': 'Thêm bài đọc',
   'texts.edit': 'Sửa bài đọc',
   'texts.title': 'Tiêu đề',
-  'texts.body': 'Nội dung (tiếng Anh)',
-  'texts.bodyHint': 'Dán bài tiếng Anh vào đây. Để trống một dòng giữa các đoạn.',
+  'texts.body': 'Nội dung',
+  'texts.bodyHint': 'Dán bài đọc vào đây. Để trống một dòng giữa các đoạn.',
   'texts.save': 'Lưu bài đọc',
   'texts.delete': 'Xoá bài đọc',
   'texts.deleteConfirm': 'Xoá bài đọc này?',
@@ -176,10 +186,10 @@ const vi = {
   'settings.theme': 'Giao diện',
   'settings.theme.light': 'Sáng',
   'settings.theme.dim': 'Tối dịu',
-  'settings.voiceHint': 'Các giọng tiếng Anh có trên thiết bị này. Lựa chọn được lưu trên máy này.',
+  'settings.voiceHint': 'Các giọng {lang} có trên thiết bị này. Lựa chọn được lưu trên máy này.',
   'settings.voiceTest': 'Nghe thử',
   'settings.voiceOffline': 'ngoại tuyến',
-  'settings.voiceNone': 'Thiết bị này chưa có giọng tiếng Anh.',
+  'settings.voiceNone': 'Thiết bị này chưa có giọng {lang}.',
   'library.allCats': 'Tất cả',
   'library.allLevels': 'Mọi cấp độ',
   'texts.category': 'Chủ đề',
@@ -193,7 +203,7 @@ const vi = {
   'games.hint': 'Chơi với từ bạn đã lưu. Trò chơi không đổi cấp độ của từ.',
   'games.need': 'Lưu ít nhất 5 từ có nghĩa để chơi.',
   'games.match': '🧩 Ghép từ',
-  'games.matchHelp': 'Chạm một từ tiếng Anh, rồi chạm nghĩa của nó.',
+  'games.matchHelp': 'Chạm một từ {lang}, rồi chạm nghĩa của nó.',
   'games.listen': '🔊 Nghe và chọn',
   'games.listenHelp': 'Nghe từ, rồi chọn nghĩa đúng. Chạm 🔊 để nghe lại.',
   'games.fill': '✍️ Điền từ',
@@ -276,6 +286,9 @@ const vi = {
 };
 
 const en: typeof vi = {
+  'app.title': 'Learn Languages',
+  'app.description': 'A reading app for learning languages',
+  'app.tagline': 'Learn languages through reading',
   'tab.library': 'Library',
   'tab.account': 'Settings',
   'back': 'Back',
@@ -289,7 +302,7 @@ const en: typeof vi = {
   'login.locked': 'Too many wrong passwords: this account is locked for 15 minutes. Try again later or ask your teacher to reset it.',
 
   'signup.title': 'Create account',
-  'signup.intro': 'Read English, tap any word to see what it means.',
+  'signup.intro': 'Read in the language you want to learn. Tap any word to see what it means.',
   'signup.name': 'Full name',
   'signup.password': 'Password',
   'signup.passwordHint': 'At least 8 characters.',
@@ -335,6 +348,14 @@ const en: typeof vi = {
   'account.name': 'Name',
   'account.role': 'Role',
   'account.admin': 'Admin',
+  'lang.en': 'English',
+  'lang.vi': 'Vietnamese',
+  'lang.id': 'Indonesian',
+  'settings.learning': "I'm learning",
+  'settings.learningHint': 'Texts, words and games are in this language. Words you saved in other languages are kept.',
+  'settings.meaning': 'Meanings in',
+  'texts.lang': 'Language of the text',
+  'admin.classLang': 'Language of the class',
   'settings.lang': 'Interface language',
   'settings.size': 'Reading text size',
   'settings.rate': 'Speech speed',
@@ -351,7 +372,7 @@ const en: typeof vi = {
   'logout': 'Log out',
   'privacy.title': 'Privacy policy',
   'about.title': 'About this app',
-  'credit': 'Developed by <a href="https://github.com/souljasec" target="_blank" rel="noopener">souljasec</a> · Open source, <a href="https://github.com/souljasec/LuteLingoApp" target="_blank" rel="noopener">AGPL-3.0</a>',
+  'credit': 'Developed by <a href="https://github.com/souljasec" target="_blank" rel="noopener">souljasec</a> · Open source, <a href="https://github.com/souljasec/iqra" target="_blank" rel="noopener">AGPL-3.0</a>',
   'tab.words': 'My words',
   'tab.admin': 'Manage',
   'read.save': '+ Save word',
@@ -367,8 +388,8 @@ const en: typeof vi = {
   'texts.new': 'Add a text',
   'texts.edit': 'Edit text',
   'texts.title': 'Title',
-  'texts.body': 'Text (in English)',
-  'texts.bodyHint': 'Paste English text here. Leave an empty line between paragraphs.',
+  'texts.body': 'Text',
+  'texts.bodyHint': 'Paste the text here. Leave an empty line between paragraphs.',
   'texts.save': 'Save text',
   'texts.delete': 'Delete text',
   'texts.deleteConfirm': 'Delete this text?',
@@ -442,10 +463,10 @@ const en: typeof vi = {
   'settings.theme': 'Theme',
   'settings.theme.light': 'Light',
   'settings.theme.dim': 'Dim',
-  'settings.voiceHint': 'English voices on this device. Your choice is saved on this device.',
+  'settings.voiceHint': '{lang} voices on this device. Your choice is saved on this device.',
   'settings.voiceTest': 'Play sample',
   'settings.voiceOffline': 'offline',
-  'settings.voiceNone': 'This device has no English voice yet.',
+  'settings.voiceNone': 'This device has no {lang} voice yet.',
   'library.allCats': 'All',
   'library.allLevels': 'All levels',
   'texts.category': 'Category',
@@ -459,7 +480,7 @@ const en: typeof vi = {
   'games.hint': 'Play with your saved words. Games never change word levels.',
   'games.need': 'Save at least 5 words with a meaning to play.',
   'games.match': '🧩 Match',
-  'games.matchHelp': 'Tap an English word, then its meaning.',
+  'games.matchHelp': 'Tap the {lang} word, then its meaning.',
   'games.listen': '🔊 Listen',
   'games.listenHelp': 'Listen to the word, then pick its meaning. Tap 🔊 to hear it again.',
   'games.fill': '✍️ Fill the gap',
@@ -542,6 +563,9 @@ const en: typeof vi = {
 };
 
 const id: typeof vi = {
+  'app.title': 'Belajar Bahasa',
+  'app.description': 'Aplikasi membaca untuk belajar bahasa',
+  'app.tagline': 'Belajar bahasa lewat membaca',
   'tab.library': 'Perpustakaan',
   'tab.account': 'Pengaturan',
   'back': 'Kembali',
@@ -555,7 +579,7 @@ const id: typeof vi = {
   'login.locked': 'Terlalu sering salah kata sandi: akun ini dikunci selama 15 menit. Coba lagi nanti atau minta gurumu untuk mengatur ulang kata sandi.',
 
   'signup.title': 'Buat akun',
-  'signup.intro': 'Baca bahasa Inggris, ketuk kata mana saja untuk melihat artinya dalam bahasa Indonesia.',
+  'signup.intro': 'Baca dalam bahasa yang ingin kamu pelajari, ketuk kata mana saja untuk melihat artinya.',
   'signup.name': 'Nama lengkap',
   'signup.password': 'Kata sandi',
   'signup.passwordHint': 'Minimal 8 karakter.',
@@ -601,6 +625,14 @@ const id: typeof vi = {
   'account.name': 'Nama',
   'account.role': 'Peran',
   'account.admin': 'Admin',
+  'lang.en': 'bahasa Inggris',
+  'lang.vi': 'bahasa Vietnam',
+  'lang.id': 'bahasa Indonesia',
+  'settings.learning': 'Aku belajar',
+  'settings.learningHint': 'Bacaan, kata, dan permainan memakai bahasa ini. Kata yang kamu simpan dalam bahasa lain tetap ada.',
+  'settings.meaning': 'Arti dalam',
+  'texts.lang': 'Bahasa bacaan',
+  'admin.classLang': 'Bahasa kelas',
   'settings.lang': 'Bahasa tampilan',
   'settings.size': 'Ukuran teks bacaan',
   'settings.rate': 'Kecepatan suara',
@@ -617,7 +649,7 @@ const id: typeof vi = {
   'logout': 'Keluar',
   'privacy.title': 'Kebijakan privasi',
   'about.title': 'Tentang aplikasi',
-  'credit': 'Dikembangkan oleh <a href="https://github.com/souljasec" target="_blank" rel="noopener">souljasec</a> · Sumber terbuka, <a href="https://github.com/souljasec/LuteLingoApp" target="_blank" rel="noopener">AGPL-3.0</a>',
+  'credit': 'Dikembangkan oleh <a href="https://github.com/souljasec" target="_blank" rel="noopener">souljasec</a> · Sumber terbuka, <a href="https://github.com/souljasec/iqra" target="_blank" rel="noopener">AGPL-3.0</a>',
   'tab.words': 'Kata-kataku',
   'tab.admin': 'Kelola',
   'read.save': '+ Simpan kata',
@@ -633,8 +665,8 @@ const id: typeof vi = {
   'texts.new': 'Tambah bacaan',
   'texts.edit': 'Edit bacaan',
   'texts.title': 'Judul',
-  'texts.body': 'Teks (dalam bahasa Inggris)',
-  'texts.bodyHint': 'Tempel teks bahasa Inggris di sini. Beri satu baris kosong di antara paragraf.',
+  'texts.body': 'Teks',
+  'texts.bodyHint': 'Tempel teksnya di sini. Beri satu baris kosong di antara paragraf.',
   'texts.save': 'Simpan bacaan',
   'texts.delete': 'Hapus bacaan',
   'texts.deleteConfirm': 'Hapus bacaan ini?',
@@ -708,10 +740,10 @@ const id: typeof vi = {
   'settings.theme': 'Tema',
   'settings.theme.light': 'Terang',
   'settings.theme.dim': 'Redup',
-  'settings.voiceHint': 'Suara bahasa Inggris di perangkat ini. Pilihanmu disimpan di perangkat ini.',
+  'settings.voiceHint': 'Suara {lang} di perangkat ini. Pilihanmu disimpan di perangkat ini.',
   'settings.voiceTest': 'Putar contoh',
   'settings.voiceOffline': 'offline',
-  'settings.voiceNone': 'Perangkat ini belum punya suara bahasa Inggris.',
+  'settings.voiceNone': 'Perangkat ini belum punya suara {lang}.',
   'library.allCats': 'Semua',
   'library.allLevels': 'Semua tingkat',
   'texts.category': 'Kategori',
@@ -725,7 +757,7 @@ const id: typeof vi = {
   'games.hint': 'Bermain dengan kata-kata yang kamu simpan. Permainan tidak pernah mengubah tingkat kata.',
   'games.need': 'Simpan minimal 5 kata beserta artinya untuk bermain.',
   'games.match': '🧩 Pasangkan',
-  'games.matchHelp': 'Ketuk kata bahasa Inggris, lalu artinya.',
+  'games.matchHelp': 'Ketuk kata {lang}, lalu artinya.',
   'games.listen': '🔊 Dengarkan',
   'games.listenHelp': 'Dengarkan katanya, lalu pilih artinya. Ketuk 🔊 untuk mendengar lagi.',
   'games.fill': '✍️ Isi yang kosong',
@@ -809,4 +841,9 @@ const id: typeof vi = {
 
 const dicts: Record<Lang, typeof vi> = { vi, id, en };
 export type Key = keyof typeof vi;
-export const translator = (lang: Lang) => (key: Key) => dicts[lang][key];
+export type Translate = (key: Key, vars?: Record<string, string>) => string;
+/** Strings of one interface language; `vars` fill {placeholders}. */
+export const translator =
+  (lang: Lang): Translate =>
+  (key, vars = {}) =>
+    dicts[lang][key].replace(/\{(\w+)\}/g, (whole, name) => vars[name] ?? whole);

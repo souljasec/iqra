@@ -4,14 +4,17 @@ import App from '../../layouts/App.astro';
 import AdminNav from '../../components/AdminNav.astro';
 import { tryJoinCodes } from '../../lib/crypto.ts';
 import { classSummaries } from '../../lib/insights.ts';
+import { LEARN, langOr, language } from '../../lib/languages.ts';
 
 const { t } = Astro.locals;
 
 if (Astro.request.method === 'POST') {
-  const name = String((await Astro.request.formData()).get('name') ?? '').trim().slice(0, 80);
+  const f = await Astro.request.formData();
+  const lang = langOr(f.get('lang'), Astro.locals.user!.learning);
+  const name = String(f.get('name') ?? '').trim().slice(0, 80);
   if (name) {
     const row = await tryJoinCodes((code) =>
-      env.DB.prepare('INSERT OR IGNORE INTO classes (name, join_code) VALUES (?, ?) RETURNING id').bind(name, code).first<{ id: number }>(),
+      env.DB.prepare('INSERT OR IGNORE INTO classes (name, lang, join_code) VALUES (?, ?, ?) RETURNING id').bind(name, lang, code).first<{ id: number }>(),
     );
     if (row) return Astro.redirect(`/admin/classes/${row.id}`);
   }
@@ -26,6 +29,9 @@ const classes = await classSummaries();
 
   <form method="post" class="new">
     <input type="text" name="name" placeholder={t('admin.className')} aria-label={t('admin.className')} required maxlength="80" />
+    <select name="lang" aria-label={t('admin.classLang')}>
+      {LEARN.map((l) => <option value={l} selected={Astro.locals.user!.learning === l} lang={l}>{language(l).name}</option>)}
+    </select>
     <button class="btn">{t('admin.create')}</button>
   </form>
 
@@ -37,7 +43,7 @@ const classes = await classSummaries();
           <a href={`/admin/classes/${c.id}`}>
             <span class="name">{c.name}</span>
             <span class="meta">
-              <b>{c.active}</b>/{c.members} {t('ins.activeOf')} · <b>{c.xp}</b> {t('ins.xpWeek')} · {t('admin.code')}: <code>{c.join_code}</code>
+              {language(c.lang).name} · <b>{c.active}</b>/{c.members} {t('ins.activeOf')} · <b>{c.xp}</b> {t('ins.xpWeek')} · {t('admin.code')}: <code>{c.join_code}</code>
             </span>
           </a>
         </li>
@@ -47,9 +53,10 @@ const classes = await classSummaries();
 </App>
 
 <style>
-  .new { display: flex; gap: 0.5rem; margin-bottom: 1.25rem; }
-  .new input { flex: 1; min-width: 0; font: 400 1rem/1.4 var(--font-body); padding: 0.7rem 0.875rem; border: 1px solid var(--rule-strong); border-radius: var(--r); background: var(--surface); }
-  .new input:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .new { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 1.25rem; }
+  .new input, .new select { flex: 1 1 8rem; min-width: 0; color: var(--ink); font: 400 1rem/1.4 var(--font-body); padding: 0.7rem 0.875rem; border: 1px solid var(--rule-strong); border-radius: var(--r); background: var(--surface); }
+  .new input { flex-basis: 12rem; }
+  .new input:focus, .new select:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
   .classes { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--rule); }
   .classes li { border-bottom: 1px solid var(--rule); }
   .classes a { display: grid; gap: 0.25rem; padding: 1rem 0.25rem; color: var(--ink); text-decoration: none; }

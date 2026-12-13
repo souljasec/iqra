@@ -1,6 +1,7 @@
 ---
 import { env } from 'cloudflare:workers';
 import App from '../../layouts/App.astro';
+import { LEARN, language, type Learn } from '../../lib/languages.ts';
 import { MAX_BODY, canEdit, ownerFor, parseTextForm, textError, visibilityOptions } from '../../lib/text-policy.ts';
 
 const { t } = Astro.locals;
@@ -10,9 +11,9 @@ const isAdmin = user.role === 'admin';
 // ?id=N edits a text (owner or admin for school texts); no id creates one.
 const id = Number(Astro.url.searchParams.get('id')) || null;
 const existing = id
-  ? await env.DB.prepare('SELECT id, title, body, owner_id, visibility, category, level FROM texts WHERE id = ?')
+  ? await env.DB.prepare('SELECT id, title, body, owner_id, visibility, category, level, lang FROM texts WHERE id = ?')
       .bind(id)
-      .first<{ id: number; title: string; body: string; owner_id: number | null; visibility: string; category: string; level: number }>()
+      .first<{ id: number; title: string; body: string; owner_id: number | null; visibility: string; category: string; level: number; lang: Learn }>()
   : null;
 if (id && (!existing || !canEdit(user, existing))) return Astro.redirect('/');
 // An admin moderating a student's shared text: same owner and audience, only content changes.
@@ -43,6 +44,7 @@ const v = {
   classIds: existing || isAdmin ? linked : classes.map((c) => c.id),
   category: existing?.category ?? '',
   level: existing?.level ?? 0,
+  lang: existing?.lang ?? user.learning,
 };
 let error = '';
 
@@ -69,8 +71,8 @@ if (Astro.request.method === 'POST') {
     // Copy into the school library, credited by first name only. The student's own text is unchanged.
     const author = await env.DB.prepare('SELECT name FROM users WHERE id = ?').bind(existing.owner_id).first<{ name: string }>();
     const first = author?.name.trim().split(/\s+/)[0];
-    const row = await env.DB.prepare("INSERT INTO texts (title, body, visibility, owner_id, category, level) VALUES (?, ?, 'all', NULL, ?, ?) RETURNING id")
-      .bind(first ? `${v.title} (by ${first})`.slice(0, 200) : v.title, v.body, v.category, v.level)
+    const row = await env.DB.prepare("INSERT INTO texts (title, body, visibility, owner_id, category, level, lang) VALUES (?, ?, 'all', NULL, ?, ?, ?) RETURNING id")
+      .bind(first ? `${v.title} (by ${first})`.slice(0, 200) : v.title, v.body, v.category, v.level, v.lang)
       .first<{ id: number }>();
     return Astro.redirect(`/read/${row!.id}`);
   }
@@ -83,10 +85,10 @@ if (Astro.request.method === 'POST') {
     const known = existing?.id ?? null;
     const [written] = await env.DB.batch<{ id: number }>([
       existing
-        ? env.DB.prepare('UPDATE texts SET title = ?, body = ?, visibility = ?, owner_id = ?, category = ?, level = ?, updated_at = unixepoch() WHERE id = ? RETURNING id')
-            .bind(v.title, v.body, v.visibility, owner, v.category, v.level, existing.id)
-        : env.DB.prepare('INSERT INTO texts (title, body, visibility, owner_id, category, level) VALUES (?, ?, ?, ?, ?, ?) RETURNING id')
-            .bind(v.title, v.body, v.visibility, owner, v.category, v.level),
+        ? env.DB.prepare('UPDATE texts SET title = ?, body = ?, visibility = ?, owner_id = ?, category = ?, level = ?, lang = ?, updated_at = unixepoch() WHERE id = ? RETURNING id')
+            .bind(v.title, v.body, v.visibility, owner, v.category, v.level, v.lang, existing.id)
+        : env.DB.prepare('INSERT INTO texts (title, body, visibility, owner_id, category, level, lang) VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING id')
+            .bind(v.title, v.body, v.visibility, owner, v.category, v.level, v.lang),
       env.DB.prepare(`DELETE FROM text_classes WHERE text_id = ${id}`).bind(known),
       ...(v.visibility === 'classes' ? v.classIds : []).map((c) =>
         env.DB.prepare(`INSERT INTO text_classes (text_id, class_id) SELECT ${id}, ?2`).bind(known, c),
@@ -101,8 +103,13 @@ if (Astro.request.method === 'POST') {
   <form method="post" class="form">
     {error && <p class="error" role="alert">{error}</p>}
     <label>{t('texts.title')} <input type="text" name="title" value={v.title} maxlength="200" required /></label>
+    <label>{t('texts.lang')}
+      <select name="lang">
+        {LEARN.map((l) => <option value={l} selected={v.lang === l} lang={l}>{language(l).name}</option>)}
+      </select>
+    </label>
     <label>{t('texts.body')}
-      <textarea name="body" rows="14" maxlength={MAX_BODY} required lang="en">{v.body}</textarea>
+      <textarea name="body" rows="14" maxlength={MAX_BODY} required lang={v.lang}>{v.body}</textarea>
       <span class="hint">{t('texts.bodyHint')}</span>
     </label>
 

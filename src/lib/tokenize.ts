@@ -1,5 +1,5 @@
 // Text parser, ported from Lute v3's SpaceDelimitedParser (lute/parse/space_delimited_parser.py, MIT)
-// with Lute's English language settings:
+// with one set of rules per language (languages.ts):
 //   1. character substitutions are applied first,
 //   2. each line is a paragraph,
 //   3. sentence-split exceptions ("Mr.", "U.S.") are matched before ordinary words, so they stay
@@ -8,34 +8,39 @@
 // Differences from Lute: contractions (didn't, it's) stay one word, and the Vietnamese letter
 // block is included so names like "Bác Hồ" are whole words.
 
+import { LEARN, language, type Learn } from './languages.ts';
+
 const SUBSTITUTIONS: [string, string][] = [
   ['´', "'"], ['`', "'"], ['’', "'"], ['‘', "'"], ['...', '…'], ['..', '‥'],
 ];
 
-// Lute's English exceptions minus "in." and "No.", which end sentences far more often than they
-// abbreviate in learner texts ("Come in.", "No.").
-// The single-initial rule goes last: regex alternatives are tried in order and "[A-Z]." would
-// otherwise take the "U." of "U.S.".
-const EXCEPTIONS = ['Mrs.', 'Mr.', 'Dr.', 'Vds.', 'Vd.', 'U.S.', 'St.', 'pp.', 'Jr.', 'p.m.', 'a.m.', 'Inc.', 'Gov.', 'Rep.', 'Ms.', 'Sen.', 'Co.', '[A-Z].'];
-
 const LETTERS = 'a-zA-ZÀ-ÖØ-öø-ȳẠ-ỹ';
-const WORD = `[${LETTERS}]+(?:'[${LETTERS}]+)*`;
-const EXC = EXCEPTIONS.map((e) => e.replace(/\./g, '\\.')).join('|');
-// Exceptions must not be glued to a preceding letter ("Items." is not "Ms.").
-const TOKEN = new RegExp(`(?<![${LETTERS}])(?:${EXC})|${WORD}`, 'gu');
+
+/** The pattern of a word in this language. */
+function wordPattern(lang: Learn): RegExp {
+  const { abbreviations, hyphens } = language(lang);
+  // Single initials go last: regex alternatives are tried in order and "[A-Z]." would otherwise
+  // take the "U." of "U.S.".
+  const exceptions = [...abbreviations, '[A-Z].'].map((e) => e.replace(/\./g, '\\.')).join('|');
+  const joiner = hyphens ? "['-]" : "'";
+  // Exceptions must not be glued to a preceding letter ("Items." is not "Ms.").
+  return new RegExp(`(?<![${LETTERS}])(?:${exceptions})|[${LETTERS}]+(?:${joiner}[${LETTERS}]+)*`, 'gu');
+}
+const PATTERNS = Object.fromEntries(LEARN.map((l) => [l, wordPattern(l)])) as Record<Learn, RegExp>;
 const SENTENCE_END = /[.!?]/;
 
 export type Token = { w: string; word: boolean };
 export type Sentence = Token[];
 export type Paragraph = Sentence[];
 
+/** NFC first: pasted text can spell an accented letter as a letter plus loose accents, which would split words. */
 export function clean(text: string): string {
-  let t = text.replace(/\r\n?/g, '\n');
+  let t = text.normalize('NFC').replace(/\r\n?/g, '\n');
   for (const [from, to] of SUBSTITUTIONS) t = t.split(from).join(to);
   return t;
 }
 
-export function parseParagraph(text: string): Paragraph {
+export function parseParagraph(text: string, lang: Learn): Paragraph {
   const sentences: Paragraph = [];
   let cur: Sentence = [];
   const gap = (s: string) => {
@@ -47,7 +52,7 @@ export function parseParagraph(text: string): Paragraph {
     }
   };
   let pos = 0;
-  for (const m of text.matchAll(TOKEN)) {
+  for (const m of text.matchAll(PATTERNS[lang])) {
     gap(text.slice(pos, m.index));
     cur.push({ w: m[0], word: true });
     pos = m.index + m[0].length;
@@ -57,12 +62,12 @@ export function parseParagraph(text: string): Paragraph {
   return sentences;
 }
 
-export function parse(body: string): Paragraph[] {
+export function parse(body: string, lang: Learn): Paragraph[] {
   return clean(body)
     .split('\n')
     .map((line) => line.trim())
     .filter(Boolean)
-    .map(parseParagraph);
+    .map((line) => parseParagraph(line, lang));
 }
 
 /** Lowercased word list of a text (for term lookups and "mark rest as known"). */

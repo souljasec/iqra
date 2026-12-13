@@ -1,9 +1,10 @@
 import { env } from 'cloudflare:workers';
+import { type Learn } from './languages.ts';
 import { chunks, missingParents, statusSql, toTerm, type Term, type TermRow } from './terms.ts';
 
 const S = statusSql();
 
-export type TextRow = { id: number; title: string; body: string; owner_id: number | null; visibility: string; category: string; level: number };
+export type TextRow = { id: number; title: string; body: string; owner_id: number | null; visibility: string; category: string; level: number; lang: Learn };
 
 /**
  * The one visibility rule. A user may read a text if it is for everyone, linked to one of
@@ -19,26 +20,30 @@ const VISIBLE = `(
     WHERE tc.text_id = t.id AND cm.user_id = ?2))
 )`;
 
+const MY_CLASSES = 'FROM class_members cm JOIN classes c ON c.id = cm.class_id WHERE cm.user_id = ?2 AND c.lang = ?3';
+
 /**
  * Library filter by class categories (not a lock: direct links still open). A text for
  * everyone shows unless every class the student is in limits categories and none allows it.
+ * Only classes in the language being learned (?3) count.
  * No subquery mentions `t`, so SQLite runs each once per query, not once per text (~4× fewer rows read).
  */
 const ALLOWED = `(
   ?1 = 'admin' OR t.visibility != 'all' OR t.owner_id IS NOT NULL
-  OR NOT EXISTS (SELECT 1 FROM class_members cm WHERE cm.user_id = ?2)
-  OR EXISTS (SELECT 1 FROM class_members cm WHERE cm.user_id = ?2
+  OR NOT EXISTS (SELECT 1 ${MY_CLASSES})
+  OR EXISTS (SELECT 1 ${MY_CLASSES}
     AND NOT EXISTS (SELECT 1 FROM class_categories cc WHERE cc.class_id = cm.class_id))
-  OR t.category IN (SELECT cc.category FROM class_members cm JOIN class_categories cc ON cc.class_id = cm.class_id WHERE cm.user_id = ?2)
+  OR t.category IN (SELECT cc.category FROM class_categories cc WHERE cc.class_id IN (SELECT cm.class_id ${MY_CLASSES}))
 )`;
 
+/** The library: texts in the language the user is learning. */
 export async function listTexts(user: User) {
   const { results } = await env.DB.prepare(
     `SELECT t.id, t.title, t.owner_id, t.visibility, t.category, t.level, length(t.body) AS chars, p.opened_at, p.finished_at
      FROM texts t LEFT JOIN progress p ON p.text_id = t.id AND p.user_id = ?2
-     WHERE ${VISIBLE} AND ${ALLOWED} ORDER BY t.id DESC`,
+     WHERE t.lang = ?3 AND ${VISIBLE} AND ${ALLOWED} ORDER BY t.id DESC`,
   )
-    .bind(user.role, user.id)
+    .bind(user.role, user.id, user.learning)
     .all<{ id: number; title: string; owner_id: number | null; visibility: string; category: string; level: number; chars: number; opened_at: number | null; finished_at: number | null }>();
   return results;
 }
@@ -73,32 +78,32 @@ export async function getProgress(user: User, textId: number) {
     .first<{ finished_at: number | null }>();
 }
 
-const SELECT_TERMS = 'SELECT term, translation, status, parent FROM saved_words WHERE user_id = ?';
-const byTerms = (userId: number, terms: string[]) =>
-  env.DB.prepare(`${SELECT_TERMS} AND term IN (${terms.map(() => '?').join(',')})`).bind(userId, ...terms);
+const SELECT_TERMS = 'SELECT term, translation, status, parent FROM words WHERE user_id = ? AND lang = ?';
+const byTerms = (userId: number, lang: Learn, terms: string[]) =>
+  env.DB.prepare(`${SELECT_TERMS} AND term IN (${terms.map(() => '?').join(',')})`).bind(userId, lang, ...terms);
 
 /**
- * The user's terms relevant to a text: every single word that occurs in it, plus all their
+ * The user's terms relevant to a text in `lang`: every single word that occurs in it, plus all their
  * multi-word terms (matched against the text by findPhrases), plus the parents those link to.
  */
-export async function termsFor(user: User, words: string[]) {
+export async function termsFor(user: User, lang: Learn, words: string[]) {
   const out: Record<string, Term> = {};
   const add = ({ results }: { results: TermRow[] }) => results.forEach((r) => (out[r.term] = toTerm(r)));
-  const lookups = chunks([...new Set(words)]).map((c) => byTerms(user.id, c));
-  (await env.DB.batch<TermRow>([...lookups, env.DB.prepare(`${SELECT_TERMS} AND term LIKE '% %'`).bind(user.id)])).forEach(add);
+  const lookups = chunks([...new Set(words)]).map((c) => byTerms(user.id, lang, c));
+  (await env.DB.batch<TermRow>([...lookups, env.DB.prepare(`${SELECT_TERMS} AND term LIKE '% %'`).bind(user.id, lang)])).forEach(add);
   // Parents of these terms ("go" for "went"), so the sheet can show their meaning.
   const parents = missingParents(out);
-  if (parents.length) add(await byTerms(user.id, parents).all<TermRow>());
+  if (parents.length) add(await byTerms(user.id, lang, parents).all<TermRow>());
   return out;
 }
 
-/** Counts for the stats header: known, learning, and learning terms due for review. */
+/** Counts for the stats header, in the language being learned: known, learning, and learning terms due for review. */
 export async function termCounts(user: User) {
   return (await env.DB.prepare(
     `SELECT sum(${S.known}) AS known, sum(${S.learning}) AS learning,
        sum(${S.learning} AND due_at <= unixepoch()) AS due
-     FROM saved_words WHERE user_id = ?`,
+     FROM words WHERE user_id = ? AND lang = ?`,
   )
-    .bind(user.id)
+    .bind(user.id, user.learning)
     .first<{ known: number | null; learning: number | null; due: number | null }>())!;
 }

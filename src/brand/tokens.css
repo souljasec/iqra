@@ -1,71 +1,80 @@
-/* Default palette: paper and ink with a blue accent. No gradients, no pills, no soft shadows. */
+/* Default palette: white, soft greys and a blue accent, with gold as the second colour. */
 :root {
-  --paper: #f8f6ef;
-  --paper-warm: #eeebe2;
-  --paper-dim: #ddd8cc;
-  --ink: #292d31;
-  --ink-soft: #40474b;
-  --ink-mute: #565e61;
-  --accent: #2f5aa8;          /* buttons, active states */
+  --paper: #ffffff;           /* page */
+  --paper-warm: #f4f5f7;      /* quiet surfaces: chips, secondary buttons, pressed rows */
+  --paper-dim: #dde1e6;       /* tracks behind progress */
+  --surface: #ffffff;         /* cards, fields, sheets */
+  --ink: #16191d;
+  --ink-soft: #3a4149;
+  --ink-mute: #59616a;
+  --accent: #2f5aa8;          /* buttons, progress, the active tab */
   --accent-pressed: #244985;
-  --saffron: #e6cc86;         /* mustard: highlights, secondary buttons (ink text) */
-  --indigo: #365995;          /* links */
-  --vermillion: #c8452a;      /* errors only */
-  --pattern-teal: #438e83;
-  --pattern-blue: #5274ca;
-  --pattern-salmon: #d99190;
-  --pattern-mustard: #e6cc86;
-  --rule: color-mix(in srgb, var(--ink) 14%, transparent);
-  --rule-strong: color-mix(in srgb, var(--ink) 28%, transparent);
-  --r: 4px;
-  --logo-ink: #1f2a44;
+  --saffron: #efc65a;         /* gold: the spoken word, rewards (dark text on it) */
+  --on-saffron: #16191d;
+  --indigo: #2f5aa8;          /* links */
+  --vermillion: #b93c22;      /* errors only */
+  --rule: #e1e4e8;
+  --rule-strong: #c6ccd2;
+  --r: 12px;                  /* buttons, fields */
+  --r-card: 16px;
+  --r-sheet: 22px;
+  --shade: rgba(12, 16, 20, 0.45); /* behind dialogs */
+  --lift: 0 -8px 30px rgba(0, 0, 0, 0.16); /* shadow of a bottom sheet */
+  --logo-ink: #16191d;
   --logo-accent: #2f5aa8;
-  /* Word status colours (Lute's model): new = blue, learning 1 → 5 = salmon → mustard → teal, known = none. */
-  --st0: #d6e3f7;
-  --st1: #f4c0b5;
-  --st2: #f3d098;
-  --st3: #eee0a8;
-  --st4: #cfe4da;
-  --st5: #e4efe9;
-  --surface: #ffffff;
-  --chart: #2f6fd0; /* data marks: chroma ≥ 0.10, contrast ≥ 3:1 on white */
-  --lv1: #2f7d5b;  /* difficulty: beginner green, elementary blue, intermediate plum */
-  --lv2: #365995;
-  --lv3: #8a3f74;
-  --on-saffron: #292d31;    /* text on saffron: dark in both themes */
-  --streak: #c8452a;
-  --error-bg: #f6ddd6;
+  /* Word status colours: new = blue, learning 1 → 5 = yellow that fades, known = none. */
+  --st0: #d3e5fb;
+  --st1: #ffdc73;
+  --st2: #ffe594;
+  --st3: #ffecb0;
+  --st4: #fff2c9;
+  --st5: #fff8e0;
+  --chart: #2f6fd0;           /* data marks: contrast ≥ 3:1 on the surface */
+  --lv1: #256f4e;             /* difficulty: beginner green, elementary blue, intermediate plum */
+  --lv2: #2f5599;
+  --lv3: #853b70;
+  --streak: #b93c22;
+  --error-bg: #fbe6e0;
   --error-ink: #7a2615;
   --warn-bg: #fdf3f0;
   --warn-line: #e8b4a7;
   --warn-ink: #8a2f1b;
   --warn-chip: #fbe2db;
+  /* Topic covers (src/lib/covers.ts): the same in both themes. */
+  --cv-blue: #2f5aa8;
+  --cv-gold: #efc65a;
+  --cv-warm: #e2714f;
   --tabs-h: 64px;
+  --rail: 0px;                /* width of the side bar that replaces the tabs on computers */
   --safe-b: env(safe-area-inset-bottom, 0px);
 }
 
-/* "Dim": tinted dark (deep teal-slate, warm ink), chosen per account in Settings. Same roles, darker steps. */
+/* "Dim": dark, chosen per account in Settings. Same roles. */
 :root[data-theme='dim'] {
   color-scheme: dark;
-  --paper: #1c2a2b;
-  --paper-warm: #243536;
-  --paper-dim: #314445;
-  --surface: #223233;
-  --ink: #ebe7dc;
-  --ink-soft: #d3cfc4;
-  --ink-mute: #a6aea9;
+  --paper: #14181c;
+  --paper-warm: #1f252b;
+  --paper-dim: #39434c;
+  --surface: #1b2026;
+  --ink: #eef0f2;
+  --ink-soft: #d0d5da;
+  --ink-mute: #a7afb7;
   --accent: #8fb0f0;
   --accent-pressed: #aac4f5;
   --indigo: #a3bcef;
   --vermillion: #f0896e;
-  --logo-ink: #ebe7dc;
+  --rule: #2b333b;
+  --rule-strong: #48525c;
+  --shade: rgba(0, 0, 0, 0.6);
+  --lift: 0 -8px 30px rgba(0, 0, 0, 0.5);
+  --logo-ink: #eef0f2;
   --logo-accent: #8fb0f0;
-  --st0: #2d4567;
-  --st1: #6b3d35;
-  --st2: #6a5429;
-  --st3: #5c5830;
-  --st4: #2f5547;
-  --st5: #29443c;
+  --st0: #24456b;
+  --st1: #77590c;
+  --st2: #634c12;
+  --st3: #504017;
+  --st4: #3e341a;
+  --st5: #302b1c;
   --chart: #7fa7ee;
   --streak: #f0896e;
   --lv1: #7fcf9f;

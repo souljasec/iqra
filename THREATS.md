@@ -95,14 +95,14 @@ Status: ✅ mitigated and tested · ⚠️ accepted risk (documented) · 🔧 fi
 | D1 | Translation API used as a free proxy | Login required; query ≤ 500 chars; only short terms cached | A1 | ✅ |
 | D2 | Storage abuse via own texts | ≤ 200 own texts per student, ≤ 20,000 characters each | D2 | 🔧 |
 | D3 | Admin form with an unknown class id crashes the page | Insert only if the class exists | D3 | 🔧 |
-| D4 | Free-plan quota exhausted (100k requests/day) | ~500 active students/day of headroom; upgrade to $5 plan | load test in README | ⚠️ |
+| D4 | Free-plan quota exhausted (100k requests/day) | ~500 active students/day of headroom; upgrade to $5 plan | load test in `docs/hosting.md` | ⚠️ |
 | D5 | Login CPU above the free plan's 10 ms | Tolerated today; $5 plan if "exceeded resources" errors appear | — | ⚠️ |
 
 ### Third parties and operations
 
 | ID | Threat | Control | Status |
 |---|---|---|---|
-| T1 | Wrong or poisoned translations shared with everyone | Only the server writes the shared cache; phone fallbacks are never cached | ✅ |
+| T1 | Wrong or poisoned translations shared with everyone | Only the server writes the shared cache; phone fallbacks are never cached; entries are kept per pair of languages, and unknown language codes are refused (`requestLang`) | ✅ |
 | T2 | Google/MyMemory/Tatoeba see what students look up | Only the word is sent, no personal data; stated in the privacy policy | ⚠️ |
 | T3 | Unofficial translation endpoints stop working or rate-limit a school Wi-Fi | Fallback chain; move to an official API if it becomes a problem | ⚠️ |
 | O1 | Cloudflare deploy token leaks | Project-only token in git-ignored `.env`, scoped to Workers + D1 on your account; roll it if exposed | ✅ |

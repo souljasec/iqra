@@ -1,6 +1,7 @@
 @import '../brand/tokens.css';
 
 * { box-sizing: border-box; }
+[hidden] { display: none !important; } /* also where a class sets display, like .btn */
 html { -webkit-text-size-adjust: 100%; touch-action: manipulation; }
 body {
   margin: 0;
@@ -10,43 +11,53 @@ body {
   -webkit-font-smoothing: antialiased;
   -webkit-tap-highlight-color: transparent;
 }
-h1, h2, h3 { font-family: var(--font-display); font-weight: 500; letter-spacing: -0.02em; line-height: 1.15; margin: 0; }
+h1, h2, h3 { font-family: var(--font-display); font-weight: 700; letter-spacing: -0.02em; line-height: 1.15; margin: 0; }
 a { color: var(--indigo); }
+:focus-visible { outline: 3px solid color-mix(in srgb, var(--accent) 60%, transparent); outline-offset: 2px; }
 
 .top {
   position: sticky; top: 0; z-index: 10;
   display: flex; align-items: center; gap: 0.75rem;
   padding: calc(env(safe-area-inset-top, 0px) + 0.75rem) 1rem 0.75rem;
   background: var(--paper);
-  border-bottom: 1px solid var(--rule);
 }
-.page-title { font-size: 1.625rem; font-weight: 700; letter-spacing: -0.03em; margin: 0.25rem 0 0.75rem; }
+.page-title { font-size: 1.75rem; font-weight: 700; letter-spacing: -0.03em; margin: 0.25rem 0 0.75rem; }
 .top { min-height: 3.75rem; }
 .home { display: inline-flex; min-height: 44px; align-items: center; }
 .top h1 { flex: 1; min-width: 0; font-size: 1.25rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.top .action { flex: none; font: 500 0.875rem/1 var(--font-display); letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent); text-decoration: none; min-height: 44px; display: inline-flex; align-items: center; }
+.top .action { flex: none; font: 500 0.9375rem/1 var(--font-display); color: var(--accent); text-decoration: none; min-width: 44px; min-height: 44px; display: inline-flex; align-items: center; justify-content: center; }
 .back { font-size: 1.5rem; text-decoration: none; color: var(--ink); min-width: 44px; min-height: 44px; display: grid; place-items: center; margin: -0.5rem 0 -0.5rem -0.75rem; }
 
 main { max-width: 42rem; margin: 0 auto; padding: 1rem 1rem 2rem; }
 main.with-tabs { padding-bottom: calc(var(--tabs-h) + var(--safe-b) + 1.5rem); }
 
+/* Navigation: tabs at the bottom on phones, a narrow bar on the left on wider screens. --tabs-h and
+   --rail say how much room it takes, so anything fixed to the bottom or the left can use them. */
 .tabs {
   position: fixed; inset: auto 0 0 0; z-index: 20;
   display: flex;
   height: calc(var(--tabs-h) + var(--safe-b));
   padding-bottom: var(--safe-b);
   background: var(--paper);
-  border-top: 1px solid var(--rule-strong);
+  border-top: 1px solid var(--rule);
+  view-transition-name: tabs;
 }
 .tabs a {
-  flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
-  color: var(--ink-mute); text-decoration: none;
-  font: 500 0.8125rem/1 var(--font-display); letter-spacing: 0.02em;
+  flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+  color: var(--ink-mute); text-decoration: none; text-align: center;
+  font: 500 0.8125rem/1.1 var(--font-display);
 }
-.tabs a svg { display: block; }
-.tabs a { position: relative; }
-.tabs a[aria-current='page']::before { content: ''; position: absolute; top: -1px; left: 25%; right: 25%; height: 2px; background: var(--accent); }
+.tabs a svg { display: block; transition: transform 0.16s; }
+.tabs a:active svg { transform: scale(0.88); }
 .tabs a[aria-current='page'] { color: var(--accent); }
+@media (min-width: 48rem) {
+  body:has(.tabs) { --tabs-h: 0px; --rail: 92px; padding-left: var(--rail); }
+  .tabs { inset: 0 auto 0 0; width: var(--rail); height: auto; flex-direction: column; justify-content: flex-start; gap: 4px; padding: 14px 8px; border-top: 0; border-right: 1px solid var(--rule); }
+  .tabs a { flex: none; min-height: 66px; padding: 4px 2px; border-radius: var(--r-card); }
+  .tabs a[aria-current='page'] { background: var(--paper-warm); }
+  .top { padding-inline: 2rem; }
+}
+@media (min-width: 48rem) and (hover: hover) { .tabs a:hover { background: var(--paper-warm); } }
 
 /* Forms */
 .form { display: grid; gap: 1rem; margin-top: 0.5rem; }
@@ -67,30 +78,29 @@ main.with-tabs { padding-bottom: calc(var(--tabs-h) + var(--safe-b) + 1.5rem); }
 
 .btn {
   display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem;
-  min-height: 2.75rem; padding: 0.75rem 1.5rem;
+  min-height: 2.875rem; padding: 0.625rem 1.25rem;
   border: 1px solid var(--accent); border-radius: var(--r);
   background: var(--accent); color: var(--paper);
-  /* Same as the site: small uppercase label, a solid block you press. */
-  font: 500 0.9375rem/1.3 var(--font-display); letter-spacing: 0.08em; text-transform: uppercase;
+  font: 500 1rem/1.25 var(--font-display);
   text-align: center; text-wrap: balance;
   text-decoration: none; cursor: pointer;
-  transition: background-color 0.15s, border-color 0.15s;
+  transition: background-color 0.15s, border-color 0.15s, transform 0.12s;
 }
-.btn:active { background: var(--accent-pressed); border-color: var(--accent-pressed); }
-.btn.secondary { background: var(--saffron); border-color: var(--saffron); color: var(--on-saffron); }
+.btn:active { background: var(--accent-pressed); border-color: var(--accent-pressed); transform: scale(0.97); }
+.btn.secondary { background: var(--paper-warm); border-color: var(--paper-warm); color: var(--ink); }
 .btn.quiet { background: transparent; color: var(--accent); border-color: var(--rule-strong); }
 .btn.danger { background: transparent; color: var(--vermillion); border-color: var(--rule-strong); }
-.btn.small { min-height: 2.25rem; padding: 0.5rem 0.875rem; font-size: 0.8125rem; }
+.btn.small { min-height: 2.75rem; padding: 0.5rem 1rem; font-size: 0.9375rem; }
 .btn.block { width: 100%; }
 @media (hover: hover) {
   .btn:hover { background: var(--accent-pressed); border-color: var(--accent-pressed); }
   .btn.quiet:hover, .btn.danger:hover { background: var(--paper-warm); border-color: var(--rule-strong); }
-  .btn.secondary:hover { background: #d9bd6f; border-color: #d9bd6f; }
+  .btn.secondary:hover { background: var(--rule); border-color: var(--rule); }
 }
 
 .error { background: var(--error-bg); color: var(--error-ink); border: 1px solid var(--vermillion); padding: 0.75rem 1rem; border-radius: var(--r); }
 .muted { color: var(--ink-mute); }
-.eyebrow { font: 500 0.75rem/1.3 var(--font-display); letter-spacing: 0.14em; text-transform: uppercase; color: var(--ink-mute); }
+.eyebrow { font: 500 0.9375rem/1.3 var(--font-display); letter-spacing: 0; color: var(--ink-mute); }
 
 /* Status classes shared by reader, word list, admin. */
 .st0 { background: var(--st0); }
@@ -100,18 +110,38 @@ main.with-tabs { padding-bottom: calc(var(--tabs-h) + var(--safe-b) + 1.5rem); }
 .st4 { background: var(--st4); }
 .st5 { background: var(--st5); }
 
-.card { background: var(--surface); border: 1px solid var(--rule); border-radius: var(--r); }
-.icon-btn { display: inline-grid; place-items: center; width: 44px; height: 44px; border: 1px solid var(--rule-strong); border-radius: 50%; background: var(--surface); color: var(--ink); cursor: pointer; flex: none; }
-.icon-btn:active { background: var(--paper-warm); }
-.icon-btn.small { width: 36px; height: 36px; }
+.card { background: var(--surface); border: 1px solid var(--rule); border-radius: var(--r-card); }
+a.card { transition: transform 0.16s cubic-bezier(0.2, 0.8, 0.2, 1), border-color 0.15s; }
+a.card:active { transform: scale(0.98); }
+.icon-btn { display: inline-grid; place-items: center; width: 44px; height: 44px; border: 0; border-radius: 50%; background: var(--paper-warm); color: var(--ink); cursor: pointer; flex: none; transition: transform 0.12s, background-color 0.15s; }
+.icon-btn:active { background: var(--rule); transform: scale(0.92); }
+
+/* Sheet: slides up from the bottom, with rounded top corners and a grip. */
+.sheet { background: var(--surface); border-radius: var(--r-sheet) var(--r-sheet) 0 0; box-shadow: var(--lift), 0 0 0 1px var(--rule); animation: sheet-up 0.22s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.grip { width: 40px; height: 5px; border-radius: 3px; background: var(--rule-strong); margin: 0 auto 0.75rem; }
+@keyframes sheet-up { from { transform: translateY(40px); opacity: 0; } }
+
+/* Topic covers (src/lib/covers.ts): a scene in the palette's colours. */
+.cover { display: block; flex: none; overflow: hidden; border-radius: var(--r); }
+.cover.moving { view-transition-name: cover; }
+.cv { display: block; width: 100%; height: 100%; --mid: color-mix(in srgb, var(--cv-blue) 48%, #fff); --dark: color-mix(in srgb, var(--cv-blue) 62%, #0c1218); }
+.cv.b0 { background: color-mix(in srgb, var(--cv-blue) 20%, #fff); }
+.cv.b1 { background: color-mix(in srgb, var(--cv-gold) 42%, #fff); }
+.cv.b2 { background: color-mix(in srgb, var(--cv-warm) 30%, #fff); }
+.cv.b3 { background: color-mix(in srgb, var(--cv-blue) 34%, #fff); }
+[data-theme='dim'] .cv { filter: brightness(0.86); }
+.c-p1 { fill: var(--cv-blue); } .c-pm { fill: var(--mid); } .c-pd { fill: var(--dark); }
+.c-gd { fill: var(--cv-gold); } .c-wm { fill: var(--cv-warm); } .c-w { fill: #fff; } .c-sh { fill: #0c1218; opacity: 0.14; }
+.c-ln, .c-lw, .c-lg, .c-lnw { fill: none; stroke: var(--dark); stroke-linecap: round; stroke-linejoin: round; }
+.c-lw { stroke: #fff; } .c-lg { stroke: var(--cv-gold); } .c-lnw { stroke: var(--cv-warm); }
 
 /* Celebration overlay and XP toast (src/scripts/celebrate.ts). */
-.celebrate { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; padding: 1.5rem; background: rgba(41, 45, 49, 0.55); overflow: hidden; }
-.celebrate-box { position: relative; z-index: 1; width: min(22rem, 100%); background: var(--paper); border-radius: var(--r); padding: 1.75rem 1.25rem 1.25rem; text-align: center; display: grid; gap: 1rem; animation: pop 0.35s cubic-bezier(0.16, 1, 0.3, 1); }
+.celebrate { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; padding: 1.5rem; background: var(--shade); overflow: hidden; }
+.celebrate-box { position: relative; z-index: 1; width: min(22rem, 100%); background: var(--surface); border-radius: var(--r-sheet); padding: 1.75rem 1.25rem 1.25rem; text-align: center; display: grid; gap: 1rem; animation: pop 0.35s cubic-bezier(0.16, 1, 0.3, 1); }
 .celebrate-box h2 { font-size: 1.625rem; font-weight: 700; color: var(--accent); letter-spacing: -0.02em; }
 .celebrate-box p { margin: 0; color: var(--ink-soft); }
 .celebrate-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; }
-.celebrate-stats div { display: grid; gap: 0.25rem; padding: 0.75rem 0.5rem; border: 1px solid var(--rule); border-radius: var(--r); background: var(--surface); }
+.celebrate-stats div { display: grid; gap: 0.25rem; padding: 0.75rem 0.5rem; border: 1px solid var(--rule); border-radius: var(--r-card); background: var(--surface); }
 .celebrate-stats b { font: 700 1.5rem/1 var(--font-display); }
 .celebrate-stats span { font-size: 0.8125rem; color: var(--ink-mute); }
 .confetti { position: absolute; top: -12px; width: 9px; height: 14px; border-radius: 2px; opacity: 0.9; animation: fall linear forwards; }
@@ -119,4 +149,24 @@ main.with-tabs { padding-bottom: calc(var(--tabs-h) + var(--safe-b) + 1.5rem); }
 @keyframes pop { from { transform: scale(0.85); opacity: 0; } }
 .xp-toast { position: fixed; z-index: 90; left: 50%; top: calc(env(safe-area-inset-top, 0px) + 4.5rem); transform: translateX(-50%); padding: 0.4rem 0.9rem; border-radius: var(--r); background: var(--saffron); color: var(--on-saffron); font: 700 1rem/1.2 var(--font-display); animation: toast 1.4s ease-out forwards; pointer-events: none; }
 @keyframes toast { 0% { opacity: 0; transform: translate(-50%, 8px); } 15%, 70% { opacity: 1; transform: translate(-50%, 0); } 100% { opacity: 0; transform: translate(-50%, -10px); } }
-@media (prefers-reduced-motion: reduce) { .celebrate-box, .xp-toast { animation: none; } }
+
+/* Screen transitions, done by the browser between two pages; browsers without them just change the
+   page. lib/motion.ts decides the direction. The tabs stay put, and a cover travels with its text. */
+@media (prefers-reduced-motion: no-preference) {
+  @view-transition { navigation: auto; }
+}
+::view-transition-group(*) { animation-duration: 0.3s; animation-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1); }
+::view-transition-group(tabs) { z-index: 2; animation: none; }
+::view-transition-group(cover) { z-index: 1; }
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: 0.18s; }
+[data-nav='fwd']::view-transition-old(root) { animation: nav-under 0.3s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+[data-nav='fwd']::view-transition-new(root) { animation: nav-over 0.3s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+[data-nav='back']::view-transition-old(root) { animation: nav-over 0.26s cubic-bezier(0.8, 0, 0.8, 0.2) reverse both; z-index: 1; }
+[data-nav='back']::view-transition-new(root) { animation: nav-under 0.26s cubic-bezier(0.8, 0, 0.8, 0.2) reverse both; }
+@keyframes nav-under { to { transform: translateX(-22%); opacity: 0.4; } }
+@keyframes nav-over { from { transform: translateX(100%); } }
+
+/* The device asks for less motion: nothing moves anywhere. */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}

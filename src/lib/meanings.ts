@@ -1,4 +1,5 @@
-// Cleaning what the translation services return (pure, so it can be tested without them).
+// Asking the translation services and cleaning what they return (pure, so it can be tested without them).
+import { language, requestLang, type Learn } from './languages.ts';
 
 /**
  * One meaning, tidied. NFC: the two services can encode the same Vietnamese accents differently.
@@ -10,7 +11,7 @@ export const cleanMeaning = (s: string) =>
 
 /**
  * Up to 6 other meanings for a word or short phrase. Entries like "thủ đô, tiền vốn" are split so
- * the main meaning isn't repeated inside them. Each must contain a letter, and not the English
+ * the main meaning isn't repeated inside them. Each must contain a letter, and not the
  * query itself (MyMemory returns fragments like "He flew").
  */
 export function otherMeanings(alts: string[], main: string, query: string): string[] {
@@ -24,15 +25,24 @@ export function otherMeanings(alts: string[], main: string, query: string): stri
 /** Words and short phrases (up to 3 words) get other meanings, examples and the shared cache; longer ones are sentences. */
 export const isShortQuery = (q: string) => q.trim().split(/\s+/).length <= 3;
 
-export type TranslationQuery = { q: string; key: string; cacheable: boolean };
+export type TranslationQuery = { q: string; key: string; cacheable: boolean; lang: Learn };
 
-/** The ?q= of a translation request, or null when empty. Words and short phrases are cached for
+// The services' addresses for one query, from language `from` to `to`.
+export const googleUrl = (q: string, from: Learn, to: Learn) =>
+  `https://clients5.google.com/translate_a/t?client=dict-chrome-ex&sl=${from}&tl=${to}&q=${encodeURIComponent(q)}`;
+export const myMemoryUrl = (q: string, from: Learn, to: Learn) =>
+  `https://api.mymemory.translated.net/get?langpair=${from}|${to}&q=${encodeURIComponent(q)}`;
+export const tatoebaUrl = (q: string, from: Learn, to: Learn) =>
+  `https://api.tatoeba.org/unstable/sentences?lang=${language(from).tatoeba}&sort=relevance&limit=20&trans:lang=${language(to).tatoeba}&q=${encodeURIComponent(q)}`;
+
+/** The ?q= and ?lang= of a translation request, or null when empty or in an unknown language. Words and short phrases are cached for
  * everyone; sentences are not (they may come from students' private texts). */
-export function translationQuery(raw: string | null): TranslationQuery | null {
-  const q = (raw ?? '').trim().slice(0, 500);
-  if (!q) return null;
+export function translationQuery(params: URLSearchParams): TranslationQuery | null {
+  const q = (params.get('q') ?? '').normalize('NFC').trim().slice(0, 500);
+  const lang = requestLang(params.get('lang'));
+  if (!q || !lang) return null;
   const key = q.toLowerCase();
-  return { q, key, cacheable: isShortQuery(key) };
+  return { q, key, cacheable: isShortQuery(key), lang };
 }
 
 /** Google's dict-chrome-ex reply: [["meaning", …]] for words, ["meaning"] for some phrases. */
@@ -53,13 +63,15 @@ export function translationAnswer(query: TranslationQuery, google: string | unde
   return { vi, alts: query.cacheable ? otherMeanings(mymemory?.alts ?? [], vi, query.key) : [] };
 }
 
-export type Example = { en: string; tr: string };
+/** A sentence in the learned language and its translation. */
+export type Example = { text: string; tr: string };
 
-/** Up to 3 Tatoeba sentences with a translation in `lang` (Tatoeba's code), skipping ones under 4 words. */
-export function tatoebaExamples(data: any[] | undefined, lang: string): Example[] {
+/** Up to 3 Tatoeba sentences with a translation in `to`, skipping ones under 4 words. */
+export function tatoebaExamples(data: any[] | undefined, to: Learn): Example[] {
+  const code = language(to).tatoeba;
   return (data ?? [])
-    .map((s) => ({ en: String(s.text), tr: (s.translations ?? []).flat().find((t: any) => t.lang === lang)?.text as string | undefined }))
-    .filter((x): x is Example => !!x.tr && x.en.split(/\s+/).length >= 4)
+    .map((s) => ({ text: String(s.text), tr: (s.translations ?? []).flat().find((t: any) => t.lang === code)?.text as string | undefined }))
+    .filter((x): x is Example => !!x.tr && x.text.split(/\s+/).length >= 4)
     .slice(0, 3);
 }
 
