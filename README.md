@@ -4,7 +4,7 @@
 
 A phone-first reading app for learners of English, Vietnamese or Indonesian. Students read texts, tap any word for its meaning in another of these languages, hear it pronounced, see example sentences, and track every word's learning level, the way [Lute](https://github.com/LuteOrg/lute-v3) does. Teachers manage classes, texts and progress. Any school can host its own copy on Cloudflare's free plan, or [run it on one of its own computers](#run-it-on-your-own-computer-no-cloudflare) with no account at all.
 
-> **This branch is version 2.0, still in progress.** Done: the languages, the new name and the new design. Still to come: a new library and settings, a reader with a player and sentence mode, Arabic, and texts in Vietnamese and Indonesian. Plan: [docs/version-2/PLAN.md](docs/version-2/PLAN.md). For everyday use, take the latest [release](https://github.com/souljasec/LuteLingoApp/releases).
+> **This branch is version 2.0, still in progress.** Done: the languages, the new name and the new design. Still to come: a new library and settings, a reader with a player and sentence mode, Arabic, and texts in Vietnamese and Indonesian. Plan: [docs/version-2/PLAN.md](docs/version-2/PLAN.md). For everyday use, take the latest [release](https://github.com/souljasec/iqra/releases).
 
 - **Stack:** Astro 7 (server output) on Cloudflare Workers, D1 (SQLite), plain TypeScript. No UI framework.
 - **Developer:** [souljasec](https://github.com/souljasec)
@@ -217,8 +217,8 @@ You don't need a Cloudflare account, a domain or a server: one computer at schoo
 You need [Node.js](https://nodejs.org) 22 or newer, and internet access: meanings come from Google and MyMemory, example sentences from Tatoeba. Voices come from each device.
 
 ```sh
-git clone https://github.com/souljasec/LuteLingoApp.git
-cd LuteLingoApp
+git clone https://github.com/souljasec/iqra.git
+cd iqra
 npm install
 npm start          # creates/updates the local database, builds, serves on port 8787
 ```

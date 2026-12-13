@@ -217,7 +217,7 @@ Step 6 can run alongside steps 1–5. Languages come before the reader, because 
 - **Covers:** `src/lib/covers.ts`, one scene per topic. Background, crop and direction vary by text, so a big topic like Kids does not look the same everywhere.
 - **Screen transitions:** `src/lib/motion.ts` decides forward, back or fade. Plain CSS does the rest.
 - **Computer:** the side bar replaces the tabs from 768 px.
-- Saved device settings keep the old prefix `lutelingo`, so nobody loses them. GitHub links keep the old address until the repository is renamed.
+- Saved device settings keep the old prefix `lutelingo`, so nobody loses them. The GitHub repository is renamed to `iqra` too; the old address forwards.
 - Left for later steps: new home and language menu (3); reader frame, `Aa`, pull-down and swipes (4).
 - **Still to do by you:** try the screen transitions on a real iPhone and Android phone.
 

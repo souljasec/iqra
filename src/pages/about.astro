@@ -4,13 +4,13 @@ import { brand } from '../brand/brand';
 import type { Lang } from '../lib/i18n.ts';
 const { t, user, lang } = Astro.locals;
 
-const REPO = 'https://github.com/souljasec/LuteLingoApp';
+const REPO = 'https://github.com/souljasec/iqra';
 const a = (href: string, text: string) => `<a href="${href}" target="_blank" rel="noopener">${text}</a>`;
-// The project's own name, also in copies with another brand. The address follows when the repository is renamed.
+// The project's own name, also in copies with another brand.
 const PROJECT = 'IQRA';
 const own = brand.name === PROJECT;
 const repo = a(REPO, PROJECT);
-const repoUrl = a(REPO, 'github.com/souljasec/LuteLingoApp');
+const repoUrl = a(REPO, 'github.com/souljasec/iqra');
 const dev = a('https://github.com/souljasec', 'souljasec');
 const agpl = a(`${REPO}/blob/main/LICENSE`, 'GNU AGPL-3.0');
 const lute = a('https://github.com/LuteOrg/lute-v3', 'Lute v3');
