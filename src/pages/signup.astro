@@ -67,6 +67,7 @@ if (open && Astro.request.method === 'POST') {
 ---
 
 <App title={t('signup.title')} tabs={false} mountains>
+  <LangSwitch slot="action" />
   {open ? (
     <>
         <p class="muted">{t('signup.intro')}</p>
@@ -91,5 +92,4 @@ if (open && Astro.request.method === 'POST') {
     <p role="status">{t('signup.closed')}</p>
   )}
   <p style="margin-top:1.5rem">{t('signup.haveAccount')} <a href="/login">{t('login.title')}</a></p>
-  <LangSwitch />
 </App>

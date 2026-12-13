@@ -49,6 +49,7 @@ if (passwords && Astro.request.method === 'POST') {
 ---
 
 <App title={t('login.title')} tabs={false} mountains>
+  <LangSwitch slot="action" />
   <p class="muted">{t('app.tagline')}</p>
   {passwords ? (
     <form method="post" class="form">
@@ -65,6 +66,5 @@ if (passwords && Astro.request.method === 'POST') {
   {open && !passwords && <p class="hint">{t('google.new')}</p>}
   {passwords && <p class="hint">{t('login.forgot')}</p>}
   <p class="hint"><a href="/about">{t('about.title')}</a></p>
-  <LangSwitch />
 </App>
 

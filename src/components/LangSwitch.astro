@@ -7,7 +7,7 @@ const back = Astro.url.pathname;
 
 <!-- <details> opens and closes the menu without any script. -->
 <details class="langs">
-  <summary aria-label={`Language: ${LANGS[lang]}`}><Flag code={lang} /><span class="arrow" aria-hidden="true">▾</span></summary>
+  <summary aria-label={`Language: ${LANGS[lang]}`}><Flag code={lang} /><span lang={lang}>{LANGS[lang]}</span><span class="arrow" aria-hidden="true">▾</span></summary>
   <ul>
     {
       (Object.entries(LANGS) as [Lang, string][]).map(([code, name]) => (
@@ -22,11 +22,11 @@ const back = Astro.url.pathname;
 </details>
 
 <style>
-  .langs { position: relative; width: max-content; margin: 2rem auto 0; }
-  summary { list-style: none; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 0.4rem; min-width: 64px; min-height: 44px; border: 1px solid var(--rule-strong); border-radius: var(--r); background: var(--surface); }
+  .langs { position: relative; margin-left: auto; flex: none; z-index: 10; }
+  summary { list-style: none; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 0.5rem; min-height: 44px; padding: 0 0.875rem; font: 500 0.9375rem/1 var(--font-display); color: var(--ink); border: 1px solid var(--rule-strong); border-radius: var(--r); background: var(--surface); }
   summary::-webkit-details-marker { display: none; }
   .arrow { font-size: 0.75rem; color: var(--ink-mute); }
-  ul { position: absolute; bottom: calc(100% + 0.5rem); left: 50%; transform: translateX(-50%); width: 15rem; max-height: 60vh; overflow-y: auto; margin: 0; padding: 0.25rem; list-style: none; background: var(--surface); border: 1px solid var(--rule-strong); border-radius: var(--r-card); box-shadow: 0 8px 24px rgb(0 0 0 / 0.12); }
+  ul { position: absolute; top: calc(100% + 0.5rem); right: 0; width: 15rem; max-height: 60vh; overflow-y: auto; margin: 0; padding: 0.25rem; list-style: none; background: var(--surface); border: 1px solid var(--rule-strong); border-radius: var(--r-card); box-shadow: 0 8px 24px rgb(0 0 0 / 0.12); }
   a { display: flex; align-items: center; gap: 0.75rem; min-height: 48px; padding: 0 0.75rem; color: var(--ink); text-decoration: none; border-radius: var(--r); }
   a:hover { background: var(--paper-warm); }
   b { margin-left: auto; color: var(--accent); }
