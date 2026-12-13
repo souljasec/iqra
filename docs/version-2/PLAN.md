@@ -129,7 +129,7 @@ Every gesture also has a button, so nothing depends on swiping.
 
 **Good to know**
 - **The name is crowded.** A quick search on 2026-12-13 found several apps called Iqra, nearly all for reading the Quran. In Indonesia and Malaysia, *Iqro* is the well-known six-book course for learning to read it. People there may expect that kind of app, and IQRA alone would be hard to find. That is why the title says "IQRA: Learn Languages".
-- **Trademarks and web address are not checked.** Do this before paying for a logo or domain.
+- **Trademarks are not checked.** No web address is needed: the app is free and open source, and people host it themselves.
 - **Not used:** "Learning Using Texts". It is what the name Lute stands for, so it could look like an official Lute product.
 
 **Branding files:** `src/brand/` and `public/brand/` stay where they are. We change only our own name, logo and colours there and add no new branding options.
@@ -197,7 +197,7 @@ Not planned: forum, tutor marketplace, payments, AI chat, speaking exercise.
 **Order.** Each line needs your separate OK.
 1. Work on the `version-2` branch. Nothing is pushed until you say so.
 2. Push and release 2.0.0 upstream.
-3. Put LuteLingo online, once you choose where (section 8).
+3. No site of our own to update. The README explains how to host it and how to update from 1.5.
 
 The school copies are not updated.
 
@@ -220,8 +220,8 @@ Also updated: `README.md` (including the part on what teachers see, which is out
 
 Not needed to start the design check:
 
-1. **Where does IQRA go online?** Today the repo is public but not deployed anywhere. Needed for step 6.
+1. **Hosting: settled.** No site of our own. IQRA is free and open source; people run it locally or on their own Cloudflare account.
 2. **Checkers:** who reads the Vietnamese and Indonesian texts? Needed for step 5.
 3. **Languages in class:** may students in an English class switch freely? I assume yes.
 4. **Covers:** one picture per topic, or 3–4 for big topics like Kids? Needed for step 2.
-5. **Name check:** trademarks and a web address for IQRA. Needed before step 2.
+5. **Name check:** trademarks for IQRA. Best done before step 2.
