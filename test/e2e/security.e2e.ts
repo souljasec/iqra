@@ -523,7 +523,7 @@ describe('security', { concurrency: false }, () => {
     const later = await new Client().signup('Latecomer');
     assert.equal(learning(later), 'en');
     const joined = await (await later.req('/account?join', { form: { code } })).text();
-    assert.match(joined, /name="learning" value="vi" checked/, 'the form below shows the new language');
+    assert.match(joined, /<select name="learning"(?:(?!<\/select>).)*<option value="vi"[^>]* selected/s, 'the form below shows the new language');
     assert.equal(learning(later), 'vi');
     await later.req('/account', { form: { ...settings, learning: 'en' } });
     await later.req('/account?join', { form: { code } });

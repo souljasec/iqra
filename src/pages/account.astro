@@ -1,7 +1,8 @@
 ---
 import { env } from 'cloudflare:workers';
 import App from '../layouts/App.astro';
-import Flag from '../components/Flag.astro';
+import Icon from '../components/Icon.astro';
+import { brand } from '../brand/brand.ts';
 import { LANGS, type Lang } from '../lib/i18n.ts';
 import { joinClass } from '../lib/classes.ts';
 import { LEARN, language, meaningLang } from '../lib/languages.ts';
@@ -44,177 +45,264 @@ const { results: myClasses } = await env.DB.prepare(
 // Read again: joining a class above may just have changed the language.
 const mine = (await env.DB.prepare('SELECT daily_goal, learning, meaning FROM users WHERE id = ?').bind(user.id).first<Study & { daily_goal: number }>())!;
 const meaning = meaningLang(mine.learning, mine.meaning);
+// A language is never explained in itself, so it is not offered.
+const meanings = LEARN.filter((l) => l !== mine.learning);
 const learningName = { lang: t(`lang.${mine.learning}`) };
 ---
 
 <App title={t('account.title')}>
-  <dl class="info">
-    <dt>{t('account.name')}</dt><dd>{user.name}</dd>
-    <dt>Email</dt><dd>{user.email}</dd>
-    {user.role === 'admin' && (<><dt>{t('account.role')}</dt><dd>{t('account.admin')}</dd></>)}
-  </dl>
-
-  <form method="post" action="/account?join" class="join">
-    <label for="code">{t('join.title')}</label>
-    {joined && <p class="ok" role="status">{t('join.ok')}: <b>{joined}</b></p>}
-    {joinError && <p class="error" role="alert">{joinError}</p>}
-    {myClasses.length > 0 && <p class="hint">{t('join.inClasses')}: {myClasses.map((c) => c.name).join(', ')}</p>}
-    <div class="jrow">
-      <input id="code" type="text" name="code" autocapitalize="characters" autocomplete="off" placeholder="ABC123" required />
-      <button class="btn">{t('join.submit')}</button>
+  <div class="me">
+    <span class="avatar" aria-hidden="true">{[...user.name.trim()][0]?.toUpperCase()}</span>
+    <div>
+      <p class="name">{user.name}{user.role === 'admin' && <span class="badge">{t('account.admin')}</span>}</p>
+      <p class="email">{user.email}</p>
     </div>
-  </form>
+  </div>
 
-  <form method="post" class="settings">
-    {saved && <p class="ok" role="status">{t('settings.saved')}</p>}
+  <!-- Every change saves itself (script below); without scripts there is a Save button. -->
+  <form method="post" action="/account" class="settings" autocomplete="off" data-saved={t('settings.saved')} data-failed={t('settings.failed')}>
+    {saved && <noscript><p class="ok" role="status">{t('settings.saved')}</p></noscript>}
 
-    <fieldset>
-      <legend>{t('settings.learning')}</legend>
-      <div class="list cols">
-        {LEARN.map((l) => (
-          <label><input type="radio" name="learning" value={l} checked={mine.learning === l} /><span lang={l}>{language(l).name}</span></label>
-        ))}
+    <section>
+      <h2>{t('settings.group.learning')}</h2>
+      <div class="card group">
+        <label class="row">
+          <Icon name="book" /><span class="what">{t('settings.learning')}</span>
+          <select name="learning">
+            {LEARN.map((l) => <option value={l} lang={l} selected={mine.learning === l}>{language(l).name}</option>)}
+          </select>
+        </label>
+        <label class="row">
+          <Icon name="chat" /><span class="what">{t('settings.meaning')}</span>
+          <select name="meaning">
+            {meanings.map((l) => <option value={l} lang={l} selected={meaning === l}>{language(l).name}</option>)}
+          </select>
+        </label>
+        <label class="row">
+          <Icon name="flame" /><span class="what">{t('settings.goal')}</span>
+          <select name="daily_goal">
+            {GOALS.map((g) => <option value={g} selected={mine.daily_goal === g}>{`${t(`goal.${g}`)} · ${g} XP`}</option>)}
+          </select>
+        </label>
       </div>
       <p class="hint">{t('settings.learningHint')}</p>
-    </fieldset>
+    </section>
 
-    <fieldset>
-      <legend>{t('settings.meaning')}</legend>
-      <div class="list cols">
-        {LEARN.map((l) => (
-          <label><input type="radio" name="meaning" value={l} checked={meaning === l} /><span lang={l}>{language(l).name}</span></label>
-        ))}
+    <section>
+      <h2>{t('settings.group.reading')}</h2>
+      <div class="card group">
+        <div class="row" role="radiogroup" aria-labelledby="l-size">
+          <Icon name="type" /><span class="what" id="l-size">{t('settings.size')}</span>
+          <div class="seg">
+            {SIZES.map((s) => (
+              <label><input type="radio" name="text_size" value={s} checked={user.text_size === s} aria-label={t(`settings.${s}`)} /><span class={`aa-${s}`} aria-hidden="true">Aa</span></label>
+            ))}
+          </div>
+        </div>
+        <div class="row" role="radiogroup" aria-labelledby="l-rate">
+          <Icon name="gauge" /><span class="what" id="l-rate">{t('settings.rate')}</span>
+          <div class="seg">
+            {Object.entries(RATES).map(([r, speed]) => (
+              <label><input type="radio" name="speech_rate" value={r} data-speed={speed} checked={rateKey === r} /><span>{t(`settings.${r as 'slow' | 'normal'}`)}</span></label>
+            ))}
+          </div>
+        </div>
+        <!-- Per-device: voices come from this phone/laptop, so the choice lives in its localStorage (no name: never sent). -->
+        <div class="row voice" data-lang={mine.learning} data-sample={language(mine.learning).sample} data-auto={t('settings.voiceAuto')} data-offline={t('settings.voiceOffline')}>
+          <Icon name="speaker" /><label class="what" for="voice">{t('settings.voice')}</label>
+          <select id="voice"></select>
+          <button id="voice-test" type="button" class="play" aria-label={t('settings.voiceTest')} title={t('settings.voiceTest')}><Icon name="play" size={18} /></button>
+        </div>
       </div>
-    </fieldset>
+      <p class="hint" id="voice-hint">{t('settings.voiceHint', learningName)}</p>
+      <p class="hint" id="voice-none" hidden>{t('settings.voiceNone', learningName)}</p>
+    </section>
 
-    <fieldset>
-      <legend>{t('settings.lang')}</legend>
-      <div class="list">
-        {(Object.entries(LANGS) as [Lang, string][]).map(([code, name]) => (
-          <label><input type="radio" name="ui_lang" value={code} checked={Astro.locals.lang === code} /><span lang={code}><Flag code={code} />{name}</span></label>
-        ))}
+    <section>
+      <h2>{t('settings.group.app')}</h2>
+      <div class="card group">
+        <div class="row" role="radiogroup" aria-labelledby="l-theme">
+          <Icon name="moon" /><span class="what" id="l-theme">{t('settings.theme')}</span>
+          <div class="seg">
+            {THEMES.map((th) => (
+              <label><input type="radio" name="theme" value={th} data-color={brand.themeColor[th]} checked={user.theme === th} /><span>{t(`settings.theme.${th}`)}</span></label>
+            ))}
+          </div>
+        </div>
+        <label class="row">
+          <Icon name="globe" /><span class="what">{t('settings.lang')}</span>
+          <select name="ui_lang">
+            {(Object.entries(LANGS) as [Lang, string][]).map(([code, name]) => <option value={code} lang={code} selected={Astro.locals.lang === code}>{name}</option>)}
+          </select>
+        </label>
       </div>
-    </fieldset>
+    </section>
 
-    <fieldset>
-      <legend>{t('settings.theme')}</legend>
-      <div class="seg">
-        {THEMES.map((th) => (
-          <label><input type="radio" name="theme" value={th} checked={user.theme === th} /><span><i class={`sample ${th}`} aria-hidden="true"></i>{t(`settings.theme.${th}`)}</span></label>
-        ))}
-      </div>
-    </fieldset>
-
-    <fieldset>
-      <legend>{t('settings.size')}</legend>
-      <div class="seg">
-        {SIZES.map((s) => (
-          <label><input type="radio" name="text_size" value={s} checked={user.text_size === s} /><span class={`aa-${s}`}>{t(`settings.${s}`)}</span></label>
-        ))}
-      </div>
-    </fieldset>
-
-    <fieldset>
-      <legend>{t('settings.rate')}</legend>
-      <div class="seg">
-        {Object.keys(RATES).map((r) => (
-          <label><input type="radio" name="speech_rate" value={r} checked={rateKey === r} /><span>{t(`settings.${r as 'slow' | 'normal'}`)}</span></label>
-        ))}
-      </div>
-    </fieldset>
-
-    <fieldset>
-      <legend>{t('settings.goal')}</legend>
-      <div class="seg goals">
-        {GOALS.map((g) => (
-          <label><input type="radio" name="daily_goal" value={g} checked={mine.daily_goal === g} /><span><b>{g} XP</b><small>{t(`goal.${g}`)}</small></span></label>
-        ))}
-      </div>
-    </fieldset>
-
-    <button class="btn block">{t('settings.save')}</button>
+    <noscript><button class="btn block">{t('settings.save')}</button></noscript>
   </form>
 
-  <!-- Per-device: voices come from this phone/laptop, so the choice lives in its localStorage. -->
-  <section class="voice" data-lang={mine.learning} data-sample={language(mine.learning).sample} data-rate={user.speech_rate} data-auto={t('settings.voiceAuto')} data-offline={t('settings.voiceOffline')}>
-    <label for="voice">{t('settings.voice')}</label>
-    <div class="vrow">
-      <select id="voice"></select>
-      <button id="voice-test" type="button" class="btn quiet">{t('settings.voiceTest')}</button>
+  <section>
+    <h2>{t('settings.group.more')}</h2>
+    <div class="card group">
+      <details open={!!(joined || joinError)}>
+        <summary class="row"><Icon name="school" /><span class="what">{t('join.title')}</span><Icon name="chevron" size={18} /></summary>
+        <form method="post" action="/account?join" class="inside">
+          {joined && <p class="ok" role="status">{t('join.ok')}: <b>{joined}</b></p>}
+          {joinError && <p class="error" role="alert">{joinError}</p>}
+          <div class="jrow">
+            <input type="text" name="code" aria-label={t('join.title')} autocapitalize="characters" autocomplete="off" placeholder="ABC123" required />
+            <button class="btn">{t('join.submit')}</button>
+          </div>
+          <p class="hint">{myClasses.length > 0 ? `${t('join.inClasses')}: ${myClasses.map((c) => c.name).join(', ')}` : t('join.hint')}</p>
+        </form>
+      </details>
+      <details class="install">
+        <summary class="row"><Icon name="phone" /><span class="what">{t('install.title')}</span><Icon name="chevron" size={18} /></summary>
+        <div class="inside">
+          <p><strong>Android (Chrome):</strong> <Fragment set:html={t('install.android')} /></p>
+          <p><strong>iPhone (Safari):</strong> <Fragment set:html={t('install.ios')} /></p>
+        </div>
+      </details>
+      <a class="row" href="/about"><Icon name="info" /><span class="what">{t('about.title')}</span><Icon name="chevron" size={18} /></a>
+      <a class="row" href="/privacy"><Icon name="shield" /><span class="what">{t('privacy.title')}</span><Icon name="chevron" size={18} /></a>
     </div>
-    <p class="hint" id="voice-hint">{t('settings.voiceHint', learningName)}</p>
-    <p class="hint" id="voice-none" hidden>{t('settings.voiceNone', learningName)}</p>
   </section>
 
-  <section class="install">
-    <h2>{t('install.title')}</h2>
-    <p><strong>Android (Chrome):</strong> <Fragment set:html={t('install.android')} /></p>
-    <p><strong>iPhone (Safari):</strong> <Fragment set:html={t('install.ios')} /></p>
-  </section>
-
-  <form method="post" action="/logout">
-    <button class="btn quiet block">{t('logout')}</button>
+  <form method="post" action="/logout" class="card group">
+    <button class="row out"><Icon name="logout" /><span class="what">{t('logout')}</span></button>
   </form>
-  <p class="hint" style="margin-top:1rem"><a href="/about">{t('about.title')}</a> · <a href="/privacy">{t('privacy.title')}</a></p>
-  <p class="hint"><Fragment set:html={t('credit')} /></p>
+  <p class="hint credit"><Fragment set:html={t('credit')} /></p>
+  <p id="toast" role="status" hidden></p>
 </App>
 
 <style>
-  .info { display: grid; grid-template-columns: auto 1fr; gap: 0.5rem 1rem; margin: 0 0 1.5rem; }
-  .info dt { color: var(--ink-mute); }
-  .info dd { margin: 0; word-break: break-word; }
-  .join { display: grid; gap: 0.5rem; padding-bottom: 1.5rem; margin-bottom: 1.5rem; border-bottom: 1px solid var(--rule); }
-  .join label { font: 500 0.9375rem/1.3 var(--font-display); }
-  .join p { margin: 0; }
+  .me { display: flex; align-items: center; gap: 0.875rem; margin: 0.25rem 0 1.5rem; }
+  .me div { min-width: 0; }
+  .me p { margin: 0; overflow-wrap: anywhere; }
+  .avatar { flex: none; display: grid; place-items: center; width: 3.5rem; height: 3.5rem; border-radius: 50%; background: var(--accent); color: var(--paper); font: 700 1.5rem/1 var(--font-display); }
+  .name { font: 700 1.125rem/1.35 var(--font-display); }
+  .email { font-size: 0.9375rem; line-height: 1.4; color: var(--ink-mute); }
+  .badge { display: inline-block; margin-inline-start: 0.5rem; padding: 0.2rem 0.5rem; border-radius: 99px; background: var(--paper-warm); color: var(--ink-soft); font: 500 0.75rem/1.2 var(--font-display); vertical-align: 0.1rem; }
+
+  section { margin-bottom: 1.5rem; }
+  h2 { margin: 0 0 0.5rem 1rem; font-size: 0.9375rem; font-weight: 500; letter-spacing: 0; color: var(--ink-mute); }
+  section > .hint { margin: 0.5rem 1rem 0; }
+
+  /* One row per setting: icon, name, and its value on the right. */
+  .group { overflow: hidden; }
+  .group > * + * { border-top: 1px solid var(--rule); }
+  .row { display: flex; align-items: center; gap: 0.75rem; width: 100%; min-height: 3.375rem; padding: 0.25rem 1rem; color: var(--ink); font: 400 1rem/1.3 var(--font-body); text-align: start; text-decoration: none; }
+  .row > :global(svg) { flex: none; color: var(--ink-mute); }
+  .what { flex: 0 1 auto; }
+  a.row .what, summary .what { flex: 1; }
+  a.row, summary, .out { cursor: pointer; }
+  a.row:focus-visible, summary:focus-visible, .out:focus-visible { outline-offset: -3px; border-radius: var(--r-card); }
+  a.row:active, summary:active, .out:active { background: var(--paper-warm); }
+  .out { border: 0; background: none; color: var(--vermillion); }
+  .out > :global(svg) { color: inherit; }
+  summary { list-style: none; }
+  summary::-webkit-details-marker { display: none; }
+  summary > :global(svg:last-child) { transition: transform 0.16s; }
+  details[open] > summary > :global(svg:last-child) { transform: rotate(90deg); }
+  .inside { display: grid; gap: 0.625rem; padding: 0.25rem 1rem 1rem; }
+  .inside p { margin: 0; }
+  @media (display-mode: standalone) { .install { display: none; } } /* already installed */
+
+  select {
+    flex: 1 1 0; min-width: 6rem; min-height: 2.75rem; padding: 0 1.375rem 0 0; border: 0; border-radius: 8px;
+    appearance: none; cursor: pointer; text-overflow: ellipsis; text-align: right; text-align-last: right;
+    color: var(--ink-mute); font: 400 1rem/1.3 var(--font-body);
+    /* a small arrow, in the text colour */
+    background:
+      linear-gradient(45deg, transparent 50%, currentColor 50%) right 6px center / 5px 5px no-repeat,
+      linear-gradient(-45deg, transparent 50%, currentColor 50%) right 1px center / 5px 5px no-repeat;
+  }
+  /* Where the browser can: as wide as the chosen value, so only long voice names are ever cut. */
+  @supports (field-sizing: content) {
+    select { field-sizing: content; flex: 0 0 auto; min-width: 0; max-width: 62%; margin-inline-start: auto; }
+    .voice select { flex-shrink: 1; }
+  }
+  option { color: var(--ink); background: var(--surface); }
+  .play { flex: none; display: grid; place-items: center; width: 2.75rem; height: 2.75rem; margin-inline-end: -0.5rem; border: 0; border-radius: 50%; background: var(--paper-warm); color: var(--accent); cursor: pointer; }
+  .play:active { background: var(--rule); }
+  @media (hover: hover) {
+    a.row:hover, summary:hover, .out:hover { background: var(--paper-warm); }
+    .play:hover { background: var(--rule); }
+    select:hover { color: var(--ink); }
+  }
+
+  .seg { flex: none; display: flex; gap: 2px; margin-inline-start: auto; margin-inline-end: -0.375rem; padding: 3px; border-radius: 12px; background: var(--paper-warm); }
+  .seg label { position: relative; display: grid; }
+  .seg input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+  .seg span { display: grid; place-items: center; min-width: 2.75rem; min-height: 2.375rem; padding: 0 0.75rem; border-radius: 9px; color: var(--ink-mute); font-size: 0.9375rem; white-space: nowrap; transition: background-color 0.15s; }
+  .seg input:checked + span { background: var(--surface); color: var(--ink); font-weight: 500; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.16), 0 0 0 1px var(--rule-strong); }
+  .seg input:focus-visible + span { outline: 3px solid var(--accent); outline-offset: -2px; }
+  .seg .aa-small { font-size: 0.8125rem; }
+  .seg .aa-medium { font-size: 1.0625rem; }
+  .seg .aa-large { font-size: 1.375rem; }
+
+  @media (max-width: 24rem) {
+    .row { gap: 0.5rem; padding-inline: 0.75rem; }
+    .seg span { min-width: 2.5rem; padding: 0 0.5rem; }
+  }
+
   .jrow { display: flex; gap: 0.5rem; }
   .jrow input { flex: 1; min-width: 0; font: 600 1.0625rem/1.4 ui-monospace, monospace; letter-spacing: 0.1em; text-transform: uppercase; padding: 0.6rem 0.875rem; border: 1px solid var(--rule-strong); border-radius: var(--r); background: var(--surface); color: var(--ink); }
   .jrow input:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
-  .settings { display: grid; gap: 1.25rem; padding-bottom: 1.5rem; }
-  fieldset { border: 0; padding: 0; margin: 0; }
-  legend { font: 500 0.9375rem/1.3 var(--font-display); margin-bottom: 0.5rem; padding: 0; }
-  .seg { display: flex; gap: 2px; padding: 3px; border-radius: 13px; background: var(--paper-warm); }
-  .seg label { flex: 1; position: relative; display: grid; }
-  .seg input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
-  .seg span { display: grid; place-items: center; min-height: 2.75rem; padding: 0 0.5rem; border-radius: 10px; color: var(--ink-mute); text-align: center; transition: background-color 0.15s; }
-  .seg input:checked + span { background: var(--surface); color: var(--ink); font-weight: 500; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.18), 0 0 0 1px var(--rule-strong); }
-  .seg input:focus-visible + span { outline: 3px solid var(--accent); outline-offset: -2px; }
-  fieldset .hint { margin: 0.4rem 0 0; }
-  /* One row per language; a dot marks the chosen one. */
-  .list { display: grid; border: 1px solid var(--rule-strong); border-radius: 13px; overflow: hidden; background: var(--surface); }
-  .list.cols { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .list label { position: relative; display: grid; box-shadow: 0 0 0 0.5px var(--rule); }
-  .list input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
-  .list span { display: flex; align-items: center; gap: 0.6rem; min-height: 2.75rem; padding: 0 0.875rem; }
-  .list span::after { content: ''; margin-inline-start: auto; flex: none; width: 0.6rem; height: 0.6rem; border-radius: 50%; }
-  .list input:checked + span { background: var(--paper-warm); font-weight: 600; }
-  .list input:checked + span::after { background: var(--accent); }
-  .list input:focus-visible + span { outline: 3px solid var(--accent); outline-offset: -3px; }
-  .goals span { display: grid; gap: 0.1rem; padding: 0.4rem 0.25rem; }
-  .goals b { font: 700 0.9375rem/1.1 var(--font-display); }
-  .seg .sample { display: inline-block; width: 1rem; height: 1rem; border-radius: 50%; margin-right: 0.45rem; vertical-align: -0.15rem; border: 1px solid var(--rule-strong); }
-  .sample.light { background: #ffffff; }
-  .sample.dim { background: #14181c; }
-  .seg span:has(.sample) { display: flex; align-items: center; justify-content: center; }
-  .goals small { font-size: 0.75rem; line-height: 1.2; }
-  .aa-small { font-size: 0.875rem; }
-  .aa-large { font-size: 1.125rem; }
   .ok { color: var(--indigo); font-weight: 600; margin: 0; }
-  .voice { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.5rem; padding-bottom: 1.5rem; }
-  .voice label { font: 500 0.9375rem/1.3 var(--font-display); }
-  .vrow { display: flex; gap: 0.5rem; min-width: 0; }
-  .vrow .btn { flex: none; }
-  .vrow select { flex: 1; min-width: 0; width: 100%; text-overflow: ellipsis; font: 400 1rem/1.4 var(--font-body); padding: 0.6rem 0.75rem; border: 1px solid var(--rule-strong); border-radius: var(--r); background: var(--surface); color: var(--ink); }
-  .vrow select:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
-  .voice .hint { margin: 0; }
-  .install { border-top: 1px solid var(--rule); border-bottom: 1px solid var(--rule); padding: 1rem 0; margin-bottom: 1.5rem; }
-  .install h2 { font-size: 1.0625rem; margin-bottom: 0.5rem; }
-  .install p { margin: 0.25rem 0; }
+  .credit { margin-top: 1.25rem; text-align: center; }
+
+  #toast { position: fixed; z-index: 30; left: calc(50% + var(--rail) / 2); bottom: calc(var(--tabs-h) + var(--safe-b) + 1rem); transform: translateX(-50%); width: max-content; max-width: calc(100vw - 2rem); margin: 0; padding: 0.6rem 1.125rem; border-radius: 99px; background: var(--ink); color: var(--paper); font: 500 0.9375rem/1.3 var(--font-display); }
+  #toast.bad { border-radius: var(--r); background: var(--error-bg); color: var(--error-ink); }
 </style>
 
 <script>
   import { brand } from '../brand/brand';
   import type { Learn } from '../lib/languages.ts';
   import { deviceVoices, onVoices, saveVoiceURI, savedVoiceURI, speak } from '../scripts/voice.ts';
+
+  // Drop "?saved" and "?join", so that reloading never sends a form again.
+  history.replaceState(history.state, '', '/account');
+
+  const form = document.querySelector<HTMLFormElement>('.settings')!;
+  const toast = document.getElementById('toast')!;
+  let hide = 0;
+  function say(ok: boolean) {
+    toast.textContent = (ok ? form.dataset.saved : form.dataset.failed)!;
+    toast.classList.toggle('bad', !ok);
+    toast.hidden = false;
+    clearTimeout(hide);
+    hide = window.setTimeout(() => (toast.hidden = true), ok ? 1500 : 5000);
+  }
+
+  /** Saved only if the server went on to "?saved": a refused value or a lost session does not. */
+  async function save() {
+    const res = await fetch('/account', { method: 'POST', body: new FormData(form), keepalive: true }).catch(() => null);
+    return !!res?.ok && new URL(res.url).searchParams.has('saved');
+  }
+
+  // One at a time, so the last choice always wins.
+  let queue = Promise.resolve();
+  form.addEventListener('change', (e) => {
+    const field = e.target as HTMLInputElement | HTMLSelectElement;
+    if (!field.name) return; // the voice: kept on this device
+    if (field.name === 'theme') {
+      document.documentElement.dataset.theme = field.value;
+      document.querySelector('meta[name="theme-color"]')?.setAttribute('content', field.dataset.color!);
+    }
+    queue = queue.then(async () => {
+      const ok = await save();
+      // These two change the page itself: its words, or the voices and meanings on offer.
+      if (ok && (field.name === 'ui_lang' || field.name === 'learning')) location.reload();
+      else say(ok);
+    });
+  });
+
+  // A tap on the name of a setting opens its list too, not only a tap on the value.
+  form.querySelectorAll<HTMLElement>('.row').forEach((row) => {
+    const list = row.querySelector('select');
+    if (list) row.querySelector('.what')!.addEventListener('click', () => list.showPicker?.());
+  });
 
   const box = document.querySelector<HTMLElement>('.voice')!;
   const select = document.getElementById('voice') as HTMLSelectElement;
@@ -223,6 +311,7 @@ const learningName = { lang: t(`lang.${mine.learning}`) };
   function fill() {
     const vs = deviceVoices(lang);
     document.getElementById('voice-none')!.hidden = vs.length > 0;
+    document.getElementById('voice-hint')!.hidden = vs.length === 0;
     const auto = new Option(box.dataset.auto!, '');
     // Apple names look like "Flo (English (United States))": keep the name, show the region code instead.
     const label = (v: SpeechSynthesisVoice) => `${v.name.replace(/\s*\(.*\)\s*$/, '')} · ${v.lang}${v.localService ? ' · ' + box.dataset.offline : ''}`;
@@ -233,7 +322,7 @@ const learningName = { lang: t(`lang.${mine.learning}`) };
   }
   onVoices(fill);
 
-  const sample = () => speak(box.dataset.sample || brand.welcome, lang, Number(box.dataset.rate) || 0.9);
+  const sample = () => speak(box.dataset.sample || brand.welcome, lang, Number(form.querySelector<HTMLElement>('[name=speech_rate]:checked')?.dataset.speed) || 0.9);
   select.addEventListener('change', () => {
     saveVoiceURI(lang, select.value);
     sample();
