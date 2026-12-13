@@ -4,7 +4,7 @@ Status: **step 0 done: the look in `design-drafts.html` is approved for now (202
 
 ## 1. Goal
 
-One app where a student picks in Settings what they are learning (English, Vietnamese or Indonesian), with a clean LingQ-like design that feels finished on a phone.
+One app where a student picks in Settings what they are learning (English, Vietnamese, Indonesian or Arabic), with a clean LingQ-like design that feels finished on a phone.
 
 **Decided by you**
 
@@ -13,7 +13,9 @@ One app where a student picks in Settings what they are learning (English, Vietn
 | New name | **IQRA**, for the app and the repository (section 3, "New name"). Until that step is done, the code, drafts and parts of this plan still say LuteLingo |
 | One app | **IQRA only.** The two school copies are left alone, on version 1.5 |
 | Branding feature | **Legacy.** It stays in the code and keeps working as it does today, because it could be sold to other businesses later. No new work, design or testing for it |
-| Texts | I draft about 20 original beginner texts each in Vietnamese and Indonesian; a native speaker checks them |
+| Arabic | Added as a fourth language (section 2, "Arabic") |
+| Language menu | Flag plus the language's own name, never letters like `EN`. On a computer it is a small menu under the button, not a pop-up (section 3) |
+| Texts | I draft about 20 original beginner texts each in Vietnamese, Indonesian and Arabic; a native speaker checks them |
 | Look | One look: IQRA. The drafts still show the old logo |
 | Cards | One drawn cover per topic, original artwork |
 
@@ -23,12 +25,12 @@ One app where a student picks in Settings what they are learning (English, Vietn
 2. We copy LingQ's **layout and behaviour**, not its name, logo, icons, pictures, wording or texts.
 3. Word colours become LingQ-like: blue = new, yellow = learning, fading from level 1 to 5, none = known. Today's learning colours go from salmon to teal, so current students will notice.
 4. XP, daily goal, streak and leaderboard are shared across languages. Words, flashcards and texts are separate.
-5. Languages are shown by name, not by flag.
-6. All three languages are always offered. No setting to limit them.
+5. Arabic comes into 2.0 as its own step after the reader, for learning and for meanings. Menus in Arabic come later.
+6. All four languages are always offered. No setting to limit them.
 
 ## 2. How languages work
 
-Three settings, each with three choices:
+Three settings. The first two offer all four languages; app language stays English, Vietnamese or Indonesian for now:
 
 | Setting | Meaning | For current students |
 |---|---|---|
@@ -36,8 +38,8 @@ Three settings, each with three choices:
 | **Meanings in** | language of translations | Vietnamese, as today |
 | **App language** | menus and buttons | unchanged |
 
-- "I'm learning" is also a chip at the top of the library (`EN ▾`). Switching reloads the library and never deletes anything.
-- Learning and meanings cannot be the same language. If they clash, meanings switch to English (or Vietnamese/Indonesian when learning English).
+- "I'm learning" is also a chip at the top of the library (flag and ▾). Switching reloads the library and never deletes anything.
+- Learning and meanings cannot be the same language. If they clash, meanings switch to English (or Vietnamese when learning English).
 - Meanings already saved stay as they are when "Meanings in" changes.
 - A class has one language. Its dashboard counts words in that language only.
 
@@ -53,6 +55,14 @@ Three settings, each with three choices:
 
 **Vietnamese words often have two or more parts** (*học sinh* = student). Tapping only *sinh* gives a wrong meaning. Plan: a checked list of common compound words, starting with every one used in our texts, so a tap selects the whole word. In pasted texts, unknown compounds are selected by sweeping, as phrases are today.
 
+### Arabic
+- **Right to left:** text, word panel, progress line and sentence buttons are mirrored. The sentence swipe is mirrored too: swipe right for the next sentence.
+- **Words:** Arabic joins small words to the next one (*and*, *the*, *with*), so a tapped word can be several words in one. First version: show the meaning of the whole written word, and link the base word by hand.
+- **Vowel marks:** beginner texts are written with them. A word with and without marks counts as the same saved word.
+- **Font:** our fonts have no Arabic letters, so one free Arabic font is added. Text is larger, with more line space.
+- **Kind of Arabic:** Modern Standard Arabic. The device voice is for everyday texts, not for Quran recitation.
+- **Voice:** expected on iPhone, Android and Mac; Windows may need a language pack. To be checked on real devices.
+
 **No voice on the device:** show a short message with how to install one, and hide the play button. Reading still works.
 
 ## 3. Design
@@ -62,7 +72,7 @@ Three settings, each with three choices:
 ```
  Library                        Reader
 ┌────────────────────────┐     ┌────────────────────────┐
-│ logo      ◔ 15/20  EN ▾│     │ ✕  ━━━━━───────  Aa  ☰*│
+│ logo      ◔ 15/20  🇺🇸 ▾│     │ ✕  ━━━━━───────  Aa  ☰*│
 │ [ Search texts      ⌕ ]│     │                        │
 │ Continue studying      │     │ text, large, calm,     │
 │ ┌────────────────────┐ │     │ generous line spacing  │
@@ -85,6 +95,22 @@ Three settings, each with three choices:
 - **Sentence mode:** one sentence near the top, large ‹ › buttons, translate, play. Play reads that sentence and stops.
 - **`Aa` sheet:** text size, light/dim theme, word colour (yellow or green), font (standard or serif), and page width on computers. It replaces A− / A+.
 - **Settings:** groups Learning, Reading, Account. Learning comes first.
+
+### Language menu
+| Flag | Name shown |
+|---|---|
+| United States | English |
+| Vietnam | Tiếng Việt |
+| Indonesia | Bahasa Indonesia |
+| Arab League (suggestion) | العربية |
+
+- **Button:** the flag of the current language and a small arrow, no letters.
+- **Computer:** a click opens a small menu right under the button. No dimmed page, no pop-up in the middle. One click chooses and closes it; Esc or a click outside closes it.
+- **Phone:** the same list in the sheet from the bottom, which is easier to reach with a thumb.
+- Settings uses the same flags and names.
+- Flags are small drawn SVG files, because Windows does not show flag emoji. The name is always next to the flag in the list, and screen readers hear the name.
+- Arabic belongs to many countries, so the Arab League flag is suggested instead of one country's.
+- The drafts still show `EN` and a pop-up. This plan replaces that.
 
 ### Computer
 Narrow icon bar on the left instead of bottom tabs; library in 2–3 columns; reader with the word panel on the right, as today; player under the text only.
@@ -122,7 +148,7 @@ Every gesture also has a button, so nothing depends on swiping.
 **What changes**
 - `src/brand/brand.ts`, `src/brand/logo.svg` and `public/brand/`: name, new logo, app icons, manifest, offline page.
 - `src/lib/i18n.ts` (credit line), `src/pages/about.astro`, `README.md`, `CLAUDE.md`, `package.json`, `wrangler.jsonc`.
-- A short "Why IQRA?" on the About page, in all three languages, saying that it is for everyone.
+- A short "Why IQRA?" on the About page, in all three app languages, saying that it is for everyone.
 - Last, with a separate OK: rename the GitHub repository. GitHub forwards the old address, but links in the code are updated too.
 
 **What stays:** the Lute v3 credit and licence notices. Its code is still used, and the licence requires it.
@@ -143,12 +169,13 @@ S = up to a day, M = a few days, L = a week or more. Rough estimates.
 | 0 | **Design check.** Clickable drafts of library, reader, word panel, sentence mode and settings: phone and computer, light and dim | M | **you approve the look** |
 | 1 | **Languages in the database and code** | L | all current tests pass; an English student sees no difference |
 | 2 | **New name, shared style and motion:** IQRA name and logo, theme file, buttons, cards, sheets, navigation, covers, screen transitions | M | every page uses it, also login and teacher pages |
-| 3 | **Library and Settings:** new home, search, topic rows, language chip | M | switching language works on a phone without help |
+| 3 | **Library and Settings:** new home, search, topic rows, language menu with flags | M | switching language works on a phone without help |
 | 4 | **Reader and flashcards:** new frame, `Aa`, player with sentence highlight, sentence mode, swipes | L | a whole text plays, and every swipe works, on a real iPhone and Android phone |
-| 5 | **Texts:** 20 Vietnamese, 20 Indonesian, compound word list | M + checker's time | a native speaker has approved each text |
-| 6 | **Checks and release** | M | section 6 complete |
+| 5 | **Arabic:** right-to-left reader and panel, words, font, voice | L | an Arabic text reads, plays and swipes correctly on a real iPhone and Android phone |
+| 6 | **Texts:** 20 Vietnamese, 20 Indonesian, 20 Arabic, compound word list | M + checker's time | a native speaker has approved each text |
+| 7 | **Checks and release** | M | section 6 complete |
 
-Step 5 can run alongside steps 1–4. Languages come before the reader, because player, voice and translation all need to know the language.
+Step 6 can run alongside steps 1–5. Languages come before the reader, because player, voice and translation all need to know the language.
 
 ### Step 1 in detail
 
@@ -167,7 +194,7 @@ Step 5 can run alongside steps 1–4. Languages come before the reader, because 
 |---|---|
 | `src/lib/languages.ts` (new, pure) | per language: letters, abbreviations, voice, Tatoeba code, hyphen and compound rules; rule for clashing languages |
 | `src/lib/tokenize.ts`, `voices.ts`, `lemma.ts` | take the language as a value; normalise pasted Vietnamese accents |
-| `src/pages/api/translate.ts`, `src/scripts/reader.ts` | translate between any two of the three |
+| `src/pages/api/translate.ts`, `src/scripts/reader.ts` | translate between any two of the four |
 | `src/lib/texts.ts`, `insights.ts`, `admin.ts`, `api/words.ts`, `api/review.ts`, `words.astro`, `review.astro`, `play/[game].astro` | every word query includes the language |
 | `src/lib/i18n.ts`, `prefs.ts`, `src/brand/locale.ts` | all three app languages everywhere; texts that say "English" use the learned language's name |
 | `signup.astro`, `account.astro`, `texts/edit.astro`, `admin/classes/[id].astro` | language choice; joining a class sets the student's language to the class's |
@@ -181,7 +208,7 @@ As in `LingQ-deep-dive.md`, 4.1 and 4.2: `src/lib/player.ts` (pure, tested) hold
 |---|---|
 | **2.1** | word notes; word list for a text; learning count and "% new words" on cards; statistics page with calendar |
 | **2.2** | "What do you like to read?" and daily goal after sign-up; reverse flashcards and cards per review; page mode for long texts; easy-reading font; printing; share to the app on Android |
-| **Later** | more languages (`ROADMAP.md`); real recordings; browser extension |
+| **Later** | menus in Arabic; more languages (`ROADMAP.md`); real recordings; browser extension |
 
 Not planned: forum, tutor marketplace, payments, AI chat, speaking exercise.
 
@@ -221,7 +248,7 @@ Also updated: `README.md` (including the part on what teachers see, which is out
 Not needed to start the design check:
 
 1. **Hosting: settled.** No site of our own. IQRA is free and open source; people run it locally or on their own Cloudflare account.
-2. **Checkers:** who reads the Vietnamese and Indonesian texts? Needed for step 5.
+2. **Checkers:** who reads the Vietnamese, Indonesian and Arabic texts? Needed for step 6.
 3. **Languages in class:** may students in an English class switch freely? I assume yes.
 4. **Covers:** one picture per topic, or 3–4 for big topics like Kids? Needed for step 2.
 5. **Name check:** trademarks for IQRA. Best done before step 2.
