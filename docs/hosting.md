@@ -67,6 +67,28 @@ Migration rules: **only add** (new tables, new columns with defaults); never dro
 
 **From 1.5 to 2.0:** migration 0018 copies every saved word into the new `words` table, marked as English, and leaves `saved_words` as a safety copy. Words saved by 1.5 until the new code is live are passed on by database triggers. Copying counts as database writes (about four per saved word), so a site with many saved words should check its daily limit first. To go back to 1.5, run `scripts/back-to-1.5.sql` (instructions inside).
 
+## Sign in with Google (optional)
+
+The button appears once both secrets below are set. No domain or email service is needed.
+
+1. [Google Cloud console](https://console.cloud.google.com) → create a project.
+2. **Google Auth Platform → Branding**: app name, support email. **Audience**: External, then **Publish app** (in "Testing" only listed test users can sign in). Scopes: only `openid`, `email`, `profile`, which need no review.
+3. **Clients → Create client → Web application**. Authorised redirect URI, exactly: `https://<your-app>.<your-subdomain>.workers.dev/auth/google/callback` (for local tries also `http://localhost:4330/auth/google/callback`).
+4. Save the secrets:
+
+```sh
+npx wrangler secret put GOOGLE_CLIENT_ID
+npx wrangler secret put GOOGLE_CLIENT_SECRET
+```
+
+For local development put both in `.dev.vars`. To run the Google tests, use `GOOGLE_CLIENT_ID=test-client`, `GOOGLE_CLIENT_SECRET=test` and `GOOGLE_TOKEN_URL=http://127.0.0.1:4999/token` there.
+
+Google refuses sign-in inside the browsers built into Zalo, Messenger and similar apps; the app shows a hint to open the page in Chrome or Safari.
+
+## Closing registration
+
+Admin → **Close sign-ups**. No new accounts can then be made, by password or Google; existing students are not affected.
+
 ## Brand pack
 
 Everything that names or styles the app lives in two folders. The default brand is IQRA. To make it your school's, replace the files in these folders; no other file names the school.

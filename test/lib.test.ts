@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { hashPassword, verifyPassword, randomToken, sha256, joinCode } from '../src/lib/crypto.ts';
 import type { Learn } from '../src/lib/languages.ts';
+import { authUrl, googleProfile, isInAppBrowser, tokenUrl, TOKEN_URL } from '../src/lib/google.ts';
 import { parse, parseParagraph, wordsOf, findPhrases, gapSplit } from '../src/lib/tokenize.ts';
 
 test('password hash verifies only the right password', async () => {
@@ -578,4 +579,24 @@ test('theme colours: text contrast is at least 4.5:1 in both themes', () => {
   ];
   for (const [name, theme] of Object.entries({ light, dim: { ...light, ...dim } }))
     for (const [text, back] of pairs) assert.ok(ratio(theme[text], theme[back]) >= 4.5, `${name}: ${text} on ${back} is ${ratio(theme[text], theme[back]).toFixed(2)}`);
+});
+
+const idToken = (claims: object) => `x.${Buffer.from(JSON.stringify(claims)).toString('base64url')}.x`;
+const good = { iss: 'https://accounts.google.com', aud: 'me', exp: 2000, email: 'An@Gmail.com', email_verified: true, name: 'Nguyễn An' };
+
+test('Google sign-in accepts only a current token for this app with an address Google hosts', () => {
+  assert.deepEqual(googleProfile(idToken(good), 'me', 1000), { email: 'an@gmail.com', name: 'Nguyễn An' });
+  assert.equal(googleProfile(idToken({ ...good, name: undefined }), 'me', 1000)?.name, 'an');
+  assert.equal(googleProfile(idToken({ ...good, email: 'a@school.vn', hd: 'school.vn' }), 'me', 1000)?.email, 'a@school.vn');
+  for (const bad of [{ aud: 'other' }, { iss: 'https://evil.example' }, { exp: 999 }, { email_verified: false }, { email: 'a@outlook.com' }, { email: undefined }])
+    assert.equal(googleProfile(idToken({ ...good, ...bad }), 'me', 1000), null, JSON.stringify(bad));
+  assert.equal(googleProfile('garbage', 'me', 1000), null);
+});
+
+test('Google addresses and in-app browsers', () => {
+  assert.match(authUrl('me', 'https://a.example/auth/google/callback', 's1'), /client_id=me&redirect_uri=https%3A%2F%2Fa\.example.*&state=s1/);
+  assert.equal(tokenUrl('http://127.0.0.1:4999/token'), 'http://127.0.0.1:4999/token');
+  for (const u of [undefined, 'https://evil.example/token', 'http://127.0.0.1.evil.example:80/']) assert.equal(tokenUrl(u), TOKEN_URL);
+  for (const ua of ['Mozilla/5.0 Zalo iOS/1', 'Mozilla/5.0 [FBAN/MessengerForiOS;]', 'Mozilla/5.0 [FB_IAB/Orca-Android;]']) assert.equal(isInAppBrowser(ua), true, ua);
+  assert.equal(isInAppBrowser('Mozilla/5.0 (iPhone) Version/18.0 Mobile Safari/604.1'), false);
 });

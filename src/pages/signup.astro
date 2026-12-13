@@ -1,7 +1,9 @@
 ---
 import { env } from 'cloudflare:workers';
 import App from '../layouts/App.astro';
+import GoogleSignIn from '../components/GoogleSignIn.astro';
 import LangSwitch from '../components/LangSwitch.astro';
+import { registrationOpen } from '../lib/accounts.ts';
 import { createSession, rateLimited } from '../lib/auth.ts';
 import { hashPassword } from '../lib/crypto.ts';
 import { LEARN, langOr, language, type Learn } from '../lib/languages.ts';
@@ -11,9 +13,10 @@ if (Astro.locals.user) return Astro.redirect('/');
 const { t, lang } = Astro.locals;
 
 let error = '';
+const open = await registrationOpen();
 const v = { name: '', email: '', code: '', learning: 'en' as Learn };
 
-if (Astro.request.method === 'POST') {
+if (open && Astro.request.method === 'POST') {
   const f = await Astro.request.formData();
   v.name = String(f.get('name') ?? '').trim().slice(0, 80);
   v.email = String(f.get('email') ?? '').trim().toLowerCase().slice(0, 200);
@@ -64,23 +67,30 @@ if (Astro.request.method === 'POST') {
 ---
 
 <App title={t('signup.title')} tabs={false} mountains>
-  <p class="muted">{t('signup.intro')}</p>
-  <form method="post" class="form">
-    {error && <p class="error" role="alert">{error}</p>}
-    <label>{t('signup.name')} <input type="text" name="name" value={v.name} autocomplete="name" required /></label>
-    <label>Email <input type="email" name="email" value={v.email} autocomplete="email" inputmode="email" required /></label>
-    <label>{t('signup.password')} <input type="password" name="password" autocomplete="new-password" minlength="8" required />
-      <span class="hint">{t('signup.passwordHint')}</span></label>
-    <label>{t('settings.learning')}
-      <select name="learning">
-        {LEARN.map((l) => <option value={l} selected={v.learning === l} lang={l}>{language(l).name}</option>)}
-      </select></label>
-    <label>{t('signup.code')} <input type="text" name="code" value={v.code} autocapitalize="characters" autocomplete="off" />
-      <span class="hint">{t('signup.codeHint')}</span></label>
-    <label class="check"><input type="checkbox" name="consent" required />
-      <span>{t('signup.consent')} <a href="/privacy">{t('signup.privacy')}</a>.</span></label>
-    <button class="btn block">{t('signup.submit')}</button>
-  </form>
+  {open ? (
+    <>
+        <p class="muted">{t('signup.intro')}</p>
+        <form method="post" class="form">
+          {error && <p class="error" role="alert">{error}</p>}
+          <label>{t('signup.name')} <input type="text" name="name" value={v.name} autocomplete="name" required /></label>
+          <label>Email <input type="email" name="email" value={v.email} autocomplete="email" inputmode="email" required /></label>
+          <label>{t('signup.password')} <input type="password" name="password" autocomplete="new-password" minlength="8" required />
+            <span class="hint">{t('signup.passwordHint')}</span></label>
+          <label>{t('settings.learning')}
+            <select name="learning">
+              {LEARN.map((l) => <option value={l} selected={v.learning === l} lang={l}>{language(l).name}</option>)}
+            </select></label>
+          <label>{t('signup.code')} <input type="text" name="code" value={v.code} autocapitalize="characters" autocomplete="off" />
+            <span class="hint">{t('signup.codeHint')}</span></label>
+          <label class="check"><input type="checkbox" name="consent" required />
+            <span>{t('signup.consent')} <a href="/privacy">{t('signup.privacy')}</a>.</span></label>
+          <button class="btn block">{t('signup.submit')}</button>
+        </form>
+      <GoogleSignIn />
+    </>
+  ) : (
+    <p role="status">{t('signup.closed')}</p>
+  )}
   <p style="margin-top:1.5rem">{t('signup.haveAccount')} <a href="/login">{t('login.title')}</a></p>
   <LangSwitch />
 </App>

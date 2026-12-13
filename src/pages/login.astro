@@ -1,14 +1,19 @@
 ---
 import { env } from 'cloudflare:workers';
 import App from '../layouts/App.astro';
+import GoogleSignIn from '../components/GoogleSignIn.astro';
 import LangSwitch from '../components/LangSwitch.astro';
+import { registrationOpen } from '../lib/accounts.ts';
 import { createSession } from '../lib/auth.ts';
 import { verifyPassword } from '../lib/crypto.ts';
 
 if (Astro.locals.user) return Astro.redirect('/');
 const { t } = Astro.locals;
 
-let error = '';
+const failed = { google: 'google.failed', closed: 'google.closed' } as const;
+const why = Astro.url.searchParams.get('error');
+let error = why === 'google' || why === 'closed' ? t(failed[why]) : '';
+const open = await registrationOpen();
 let email = '';
 
 if (Astro.request.method === 'POST') {
@@ -50,7 +55,8 @@ if (Astro.request.method === 'POST') {
     <label>{t('signup.password')} <input type="password" name="password" autocomplete="current-password" required /></label>
     <button class="btn block">{t('login.submit')}</button>
   </form>
-  <p style="margin-top:1.5rem">{t('login.noAccount')} <a href="/signup">{t('signup.title')}</a></p>
+  <GoogleSignIn />
+  {open && <p style="margin-top:1.5rem">{t('login.noAccount')} <a href="/signup">{t('signup.title')}</a></p>}
   <p class="hint">{t('login.forgot')}</p>
   <p class="hint"><a href="/about">{t('about.title')}</a></p>
   <LangSwitch />

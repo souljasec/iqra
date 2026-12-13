@@ -4,7 +4,7 @@ import { isLang, translator } from './lib/i18n.ts';
 import { locale } from './brand/locale.ts';
 import { json } from './lib/http.ts';
 
-const PUBLIC = ['/login', '/signup', '/privacy', '/about', '/lang'];
+const PUBLIC = ['/login', '/signup', '/privacy', '/about', '/lang', '/auth/google', '/auth/google/callback'];
 
 export const onRequest = defineMiddleware(async (ctx, next) => {
   // Build assets (fonts, scripts) are public. In production Cloudflare serves them before the Worker runs.
