@@ -113,8 +113,9 @@ Every gesture also has a button, so nothing depends on swiping.
 ### New name
 | | |
 |---|---|
-| Brand | IQRA |
-| Description | Learning Using Texts |
+| Brand and logo | IQRA |
+| Title in browsers and app stores | IQRA: Learn Languages |
+| Description | A reading app for learning languages |
 | Tagline | Learn languages through reading |
 | Meaning | Arabic for "read!". The app is not a religious app. The name carries the intention behind it: people everywhere can learn and benefit from languages |
 
@@ -126,10 +127,10 @@ Every gesture also has a button, so nothing depends on swiping.
 
 **What stays:** the Lute v3 credit and licence notices. Its code is still used, and the licence requires it.
 
-**To settle first**
-- **The name is crowded.** A quick search on 2026-12-13 found several apps called Iqra, nearly all for reading the Quran. In Indonesia and Malaysia, *Iqro* is the well-known six-book course for learning to read it. People there may expect that kind of app, and IQRA alone will be hard to find. Suggestion: logo says IQRA, store and browser title says "IQRA: Learn Languages".
-- **Trademarks and web address are not checked.**
-- **"Learning Using Texts" is what the name Lute stands for.** As our description it could look like an official Lute product. Suggestion: "A reading app for learning languages".
+**Good to know**
+- **The name is crowded.** A quick search on 2026-12-13 found several apps called Iqra, nearly all for reading the Quran. In Indonesia and Malaysia, *Iqro* is the well-known six-book course for learning to read it. People there may expect that kind of app, and IQRA alone would be hard to find. That is why the title says "IQRA: Learn Languages".
+- **Trademarks and web address are not checked.** Do this before paying for a logo or domain.
+- **Not used:** "Learning Using Texts". It is what the name Lute stands for, so it could look like an official Lute product.
 
 **Branding files:** `src/brand/` and `public/brand/` stay where they are. We change only our own name, logo and colours there and add no new branding options.
 
@@ -223,4 +224,4 @@ Not needed to start the design check:
 2. **Checkers:** who reads the Vietnamese and Indonesian texts? Needed for step 5.
 3. **Languages in class:** may students in an English class switch freely? I assume yes.
 4. **Covers:** one picture per topic, or 3–4 for big topics like Kids? Needed for step 2.
-5. **Name:** "IQRA" alone or with "Learn Languages" in the title, and which description? Needed for step 2.
+5. **Name check:** trademarks and a web address for IQRA. Needed before step 2.
