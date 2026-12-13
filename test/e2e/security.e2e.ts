@@ -1,6 +1,7 @@
 // Security and logic tests against a running app (default http://localhost:4330, local D1).
 // Each test names the threat it covers in THREATS.md. Run: npm run test:e2e (dev server must be up).
 //   BASE=http://localhost:4330 node --test 'test/e2e/*.e2e.ts'
+import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { after, before, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { BASE, Client, RUN, alert, location, mode, sql } from './client.ts';
@@ -585,6 +586,16 @@ describe('security', { concurrency: false }, () => {
     assert.equal(sql(`SELECT ui_lang FROM users WHERE email = '${c.email}'`)[0].ui_lang, 'id');
     assert.equal(location(await new Client().req('/audio/any.mp3')), '/login');
     assert.equal((await c.req('/audio/missing.mp3')).status, 404);
+    // A real stored file: only the signed-in route hands it out.
+    mkdirSync('public/recordings', { recursive: true });
+    writeFileSync(`public/recordings/${RUN}.mp3`, 'sound');
+    try {
+      assert.equal(await c.text(`/audio/${RUN}.mp3`), 'sound');
+      assert.equal(location(await new Client().req(`/audio/${RUN}.mp3`)), '/login');
+      for (const c2 of [c, new Client()]) assert.equal((await c2.req(`/recordings/${RUN}.mp3`)).status, 404);
+    } finally {
+      rmSync(`public/recordings/${RUN}.mp3`);
+    }
   });
 
   test('L2 a saved meaning is shown only in its own language', { skip: !up && 'dev server not running' }, async () => {

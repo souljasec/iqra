@@ -25,3 +25,12 @@ export function byteRange(header: string | null, size: number): [number, number]
   const to = m[1] && m[2] ? Math.min(Number(m[2]), size - 1) : size - 1;
   return from <= to ? [from, to] : null;
 }
+
+/** Whether an address points straight at a stored recording (public/recordings), however it is written. */
+export function isStoredRecording(pathname: string): boolean {
+  try {
+    return decodeURIComponent(pathname).toLowerCase().includes('recordings');
+  } catch {
+    return true; // not a readable address
+  }
+}

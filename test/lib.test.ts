@@ -602,7 +602,7 @@ test('Google addresses and in-app browsers', () => {
 });
 
 import { keyOf, parseParagraph as arabic, gapSplit as gap } from '../src/lib/tokenize.ts';
-import { byteRange, lineAt, lineEnd, parseCues } from '../src/lib/player.ts';
+import { byteRange, isStoredRecording, lineAt, lineEnd, parseCues } from '../src/lib/player.ts';
 
 test('Arabic: words are split, and vowel marks do not make a different word', () => {
   const [first, second] = arabic('هَلْ هُوَ هُنَا؟ نَعَمْ.', 'ar');
@@ -620,4 +620,9 @@ test('player: the line being heard, and where it ends', () => {
 test('player: parts of a recording', () => {
   assert.deepEqual(['bytes=0-1', 'bytes=5-', 'bytes=-4', 'bytes=8-99'].map((h) => byteRange(h, 10)), [[0, 1], [5, 9], [6, 9], [8, 9]]);
   assert.deepEqual([null, 'bytes=-', 'bytes=20-', 'items=1-2'].map((h) => byteRange(h, 10)), [null, null, null, null]);
+});
+
+test('stored recordings cannot be asked for directly', () => {
+  for (const p of ['/recordings/en/01.mp3', '/%72ecordings/a.mp3', '//Recordings/a.mp3', '/%']) assert.ok(isStoredRecording(p), p);
+  for (const p of ['/audio/en/01.mp3', '/', '/read/3']) assert.ok(!isStoredRecording(p), p);
 });
