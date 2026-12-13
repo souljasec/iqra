@@ -1,4 +1,4 @@
-# Plan: LuteLingoApp 2.0
+# Plan: IQRA 2.0 (today: LuteLingoApp)
 
 Status: **step 0 done: the look in `design-drafts.html` is approved for now (2026-12-13). Paused here; app code not started. Next: step 1.** Written 2026-12-13 against v1.5.0. Screen details and reasons are in `LingQ-deep-dive.md`.
 
@@ -10,10 +10,11 @@ One app where a student picks in Settings what they are learning (English, Vietn
 
 | Question | Decision |
 |---|---|
-| One app | **LuteLingo only.** The two school copies are left alone, on version 1.5 |
+| New name | **IQRA**, for the app and the repository (section 3, "New name"). Until that step is done, the code, drafts and parts of this plan still say LuteLingo |
+| One app | **IQRA only.** The two school copies are left alone, on version 1.5 |
 | Branding feature | **Legacy.** It stays in the code and keeps working as it does today, because it could be sold to other businesses later. No new work, design or testing for it |
 | Texts | I draft about 20 original beginner texts each in Vietnamese and Indonesian; a native speaker checks them |
-| Look | One look: LuteLingo |
+| Look | One look: IQRA. The drafts still show the old logo |
 | Cards | One drawn cover per topic, original artwork |
 
 **Decided by me. Tell me if you disagree**
@@ -109,7 +110,28 @@ Every gesture also has a button, so nothing depends on swiping.
 - **Rules:** the left screen edge stays free for the phone's own back swipe. No movement when the device asks for less. Where the browser lacks screen transitions, pages simply change.
 - **No animation package.** Plain CSS and browser features. The real app has separate pages, so screen transitions use the browser's page-to-page version; this must be tried on a real iPhone and Android phone in step 2.
 
-**Branding files:** `src/brand/` and `public/brand/` stay where they are. We change only LuteLingo's own colours there and add no new branding options.
+### New name
+| | |
+|---|---|
+| Brand | IQRA |
+| Description | Learning Using Texts |
+| Tagline | Learn languages through reading |
+| Meaning | Arabic for "read!". The app is not a religious app. The name carries the intention behind it: people everywhere can learn and benefit from languages |
+
+**What changes**
+- `src/brand/brand.ts`, `src/brand/logo.svg` and `public/brand/`: name, new logo, app icons, manifest, offline page.
+- `src/lib/i18n.ts` (credit line), `src/pages/about.astro`, `README.md`, `CLAUDE.md`, `package.json`, `wrangler.jsonc`.
+- A short "Why IQRA?" on the About page, in all three languages, saying that it is for everyone.
+- Last, with a separate OK: rename the GitHub repository. GitHub forwards the old address, but links in the code are updated too.
+
+**What stays:** the Lute v3 credit and licence notices. Its code is still used, and the licence requires it.
+
+**To settle first**
+- **The name is crowded.** A quick search on 2026-12-13 found several apps called Iqra, nearly all for reading the Quran. In Indonesia and Malaysia, *Iqro* is the well-known six-book course for learning to read it. People there may expect that kind of app, and IQRA alone will be hard to find. Suggestion: logo says IQRA, store and browser title says "IQRA: Learn Languages".
+- **Trademarks and web address are not checked.**
+- **"Learning Using Texts" is what the name Lute stands for.** As our description it could look like an official Lute product. Suggestion: "A reading app for learning languages".
+
+**Branding files:** `src/brand/` and `public/brand/` stay where they are. We change only our own name, logo and colours there and add no new branding options.
 
 ## 4. Work for 2.0
 
@@ -119,7 +141,7 @@ S = up to a day, M = a few days, L = a week or more. Rough estimates.
 |---|---|---|---|
 | 0 | **Design check.** Clickable drafts of library, reader, word panel, sentence mode and settings: phone and computer, light and dim | M | **you approve the look** |
 | 1 | **Languages in the database and code** | L | all current tests pass; an English student sees no difference |
-| 2 | **Shared style and motion:** theme file, buttons, cards, sheets, navigation, covers, screen transitions | M | every page uses it, also login and teacher pages |
+| 2 | **New name, shared style and motion:** IQRA name and logo, theme file, buttons, cards, sheets, navigation, covers, screen transitions | M | every page uses it, also login and teacher pages |
 | 3 | **Library and Settings:** new home, search, topic rows, language chip | M | switching language works on a phone without help |
 | 4 | **Reader and flashcards:** new frame, `Aa`, player with sentence highlight, sentence mode, swipes | L | a whole text plays, and every swipe works, on a real iPhone and Android phone |
 | 5 | **Texts:** 20 Vietnamese, 20 Indonesian, compound word list | M + checker's time | a native speaker has approved each text |
@@ -172,7 +194,7 @@ Not planned: forum, tutor marketplace, payments, AI chat, speaking exercise.
 - Looked at in Chrome at phone and computer width; sound checked **by you on a real iPhone and Android phone**.
 
 **Order.** Each line needs your separate OK.
-1. Work on a branch in LuteLingoApp. Nothing is pushed until you say so.
+1. Work on the `version-2` branch. Nothing is pushed until you say so.
 2. Push and release 2.0.0 upstream.
 3. Put LuteLingo online, once you choose where (section 8).
 
@@ -197,7 +219,8 @@ Also updated: `README.md` (including the part on what teachers see, which is out
 
 Not needed to start the design check:
 
-1. **Where does LuteLingo go online?** Today the repo is public but not deployed anywhere. Needed for step 6.
+1. **Where does IQRA go online?** Today the repo is public but not deployed anywhere. Needed for step 6.
 2. **Checkers:** who reads the Vietnamese and Indonesian texts? Needed for step 5.
 3. **Languages in class:** may students in an English class switch freely? I assume yes.
 4. **Covers:** one picture per topic, or 3–4 for big topics like Kids? Needed for step 2.
+5. **Name:** "IQRA" alone or with "Learn Languages" in the title, and which description? Needed for step 2.
