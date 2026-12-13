@@ -466,7 +466,7 @@ import { LANGS, translator, type Lang } from '../src/lib/i18n.ts';
 import { locale } from '../src/brand/locale.ts';
 
 test('languages: known codes only; requests without one are English', () => {
-  assert.deepEqual(['en', 'vi', 'id', 'ar', 'xx', 'toString', null].map(isLearn), [true, true, true, true, false, false, false]);
+  assert.deepEqual(['en', 'vi', 'id', 'ar', 'ru', 'uk', 'xx', 'toString', null].map(isLearn), [true, true, true, true, true, true, false, false, false]);
   assert.deepEqual([undefined, null, 'vi', 'xx', ''].map(requestLang), ['en', 'en', 'vi', null, null]);
   assert.deepEqual([langOr('vi', 'en'), langOr('xx', 'en'), langOr(null, 'id')], ['vi', 'en', 'id']);
 });
@@ -531,6 +531,12 @@ test('interface strings: placeholders filled, the same ones in every language', 
     for (const l of LEARN) assert.ok(translator(ui)(`lang.${l}`), `${ui} names ${l}`);
   }
   for (const l of LEARN) assert.ok(language(l).name);
+});
+
+test('Cyrillic and Turkish words are whole', () => {
+  assert.deepEqual(words('Михаил пьёт кофе.', 'ru'), ['михаил', 'пьёт', 'кофе']);
+  assert.deepEqual(words('Михайло п’є каву.', 'uk'), ['михайло', "п'є", 'каву']);
+  assert.deepEqual(words('İşe arabasıyla gider.', 'tr'), ['işe', 'arabasıyla', 'gider']);
 });
 
 import { readFileSync } from 'node:fs';

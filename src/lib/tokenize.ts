@@ -11,10 +11,10 @@
 import { LEARN, language, type Learn } from './languages.ts';
 
 const SUBSTITUTIONS: [string, string][] = [
-  ['´', "'"], ['`', "'"], ['’', "'"], ['‘', "'"], ['...', '…'], ['..', '‥'],
+  ['´', "'"], ['`', "'"], ['’', "'"], ['‘', "'"], ['...', '…'], ['..', '‥'], ['ʼ', "'"],
 ];
 
-const LETTERS = 'a-zA-ZÀ-ÖØ-öø-ȳẠ-ỹ\\u0621-\\u065F\\u0670-\\u06D3'; // the last two ranges are Arabic
+const LETTERS = 'a-zA-ZÀ-ÖØ-öø-ȳẠ-ỹ\\u0621-\\u065F\\u0670-\\u06D3\\u0400-\\u0481\\u048A-\\u052F'; // Latin, then Arabic, then Cyrillic
 
 /** The pattern of a word in this language. */
 function wordPattern(lang: Learn): RegExp {
@@ -34,7 +34,8 @@ const MARKS = '[\\u0640\\u064B-\\u065F\\u0670]';
 const ALL_MARKS = new RegExp(MARKS, 'g');
 
 /** How a word is saved and compared: lowercased, without Arabic vowel marks. */
-export const keyOf = (s: string) => s.toLowerCase().replace(ALL_MARKS, '');
+// Turkish İ lowercases to two characters otherwise.
+export const keyOf = (s: string) => s.replace(/İ/g, 'i').toLowerCase().replace(ALL_MARKS, '');
 
 export type Token = { w: string; word: boolean };
 export type Sentence = Token[];

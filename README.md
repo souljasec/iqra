@@ -33,7 +33,7 @@
 3. **Keep** it with a level from 1 to 5. Its yellow fades as you learn it.
 4. **Meet it again** in the next text, on a flashcard or in a game.
 
-Learn **English, Vietnamese, Indonesian or Arabic**. Texts can have recordings: they play line by line, one at a time in sentence mode. The library has English texts so far; you can add your own in all four.
+Learn **English, Vietnamese, Indonesian, Arabic, Spanish, French, German, Italian, Portuguese, Turkish, Russian or Ukrainian**. Texts can have recordings: they play line by line, one at a time in sentence mode. The library has English texts so far; you can add your own in all of them.
 
 ## Run it
 
