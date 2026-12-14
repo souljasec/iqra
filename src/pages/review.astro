@@ -2,6 +2,9 @@
 import { env } from 'cloudflare:workers';
 import App from '../layouts/App.astro';
 import Icon from '../components/Icon.astro';
+import Levels from '../components/Levels.astro';
+import type { Card } from '../lib/cards.ts';
+import '../styles/review.css';
 import { meaningSql, statusSql } from '../lib/terms.ts';
 import { meaningLang } from '../lib/languages.ts';
 
@@ -17,174 +20,68 @@ const { results: cards } = await env.DB.prepare(
    ORDER BY w.due_at, w.status LIMIT 20`,
 )
   .bind(user.id, user.learning)
-  .all<{ term: string; translation: string; status: number; parent: string; sentence: string; parent_t: string | null }>();
+  .all<Card>();
 
-const config = { rate: user.speech_rate, lang: user.learning, cards, i18n: { noMeaning: t('review.noMeaning'), done: t('xp.reviewDone') } };
+const config = { rate: user.speech_rate, lang: user.learning, cards, i18n: { noMeaning: t('review.noMeaning'), done: t('xp.reviewDone'), saveFailed: t('settings.failed'), noVoice: t('player.noVoice') } };
 ---
 
-<App title={t('review.title')} back="/words">
-  {
-    cards.length === 0 ? (
-      <div class="empty card">
+<App title={t('review.title')} bare>
+  <main id="cards" data-config={JSON.stringify(config)}>
+    <header class="cbar">
+      <a class="round" href="/words" aria-label={t('read.close')}><Icon name="close" /></a>
+      {cards.length > 0 && (
+        <>
+          <div class="track" aria-hidden="true"><span id="fill"></span></div>
+          <p id="count">1/{cards.length}</p>
+        </>
+      )}
+    </header>
+    <h1 class="unseen">{t('review.title')}</h1>
+
+    {cards.length === 0 ? (
+      <div class="end">
         <p>{t('review.none')}</p>
         <a class="btn" href="/">{t('review.back')}</a>
       </div>
     ) : (
-      <div id="review" data-config={JSON.stringify(config)}>
-        <div class="bar" aria-hidden="true"><span id="bar-fill"></span></div>
-        <p class="count"><span id="pos">1</span> / {cards.length}</p>
-
-        <section class="flash card" aria-live="polite">
-          <span id="lvl" class="lvl"></span>
-          <div class="front">
-            <button id="say" class="icon-btn" aria-label={t('read.listen')}><Icon name="speaker" /></button>
-            <p id="term" lang={user.learning} dir="auto"></p>
-            <p id="ctx" class="ctx" dir="auto" lang={user.learning} hidden></p>
-          </div>
-          <div id="back" hidden>
-            <p id="meaning" dir="auto"></p>
-            <p id="parent" class="parent" hidden></p>
-          </div>
-        </section>
-
-        <button id="show" class="btn block">{t('review.show')}</button>
-        <div id="answer" class="answer" hidden>
-          <button id="again" class="btn quiet">{t('review.again')}</button>
-          <button id="good" class="btn">{t('review.good')}</button>
+      <>
+        <div id="deck">
+          <div id="under" class="flash" aria-hidden="true" inert><div class="face"><div class="middle"><p class="term" lang={user.learning} dir="auto"></p></div></div></div>
+          <section id="top" class="flash">
+            <div class="face">
+              <button class="edit" aria-label={t('review.edit')}><Icon name="edit" /></button>
+              <div class="middle" aria-live="polite">
+                <button class="ear" aria-label={t('read.listen')}><Icon name="speaker" /></button>
+                <p class="term" lang={user.learning} dir="auto"></p>
+                <button class="show">{t('review.show')}</button>
+                <div class="answer" hidden>
+                  <p class="meaning" lang={target} dir="auto"></p>
+                  <textarea class="own" rows="1" maxlength="500" lang={target} dir="auto" autocapitalize="none" enterkeyhint="done" aria-label={t('read.own')} hidden></textarea>
+                  <p class="parent" dir="auto"></p>
+                </div>
+                <p class="ctx" lang={user.learning} dir="auto"></p>
+              </div>
+              <Levels />
+            </div>
+            <span class="mark no" aria-hidden="true"><Icon name="close" size={30} /></span>
+            <span class="mark yes" aria-hidden="true"><Icon name="check" size={30} /></span>
+          </section>
         </div>
-        <p class="hint">{t('review.hint')}</p>
-      </div>
-    )
-  }
-  <div id="done" class="empty card" hidden>
-    <p class="big"><Icon name="check" size={28} /></p>
-    <p>{t('review.done')}</p>
-    <a class="btn" href="/">{t('review.back')}</a>
-  </div>
+        <div id="answers">
+          <button id="again" class="round" aria-label={t('review.again')} title={t('review.again')}><Icon name="close" size={28} /></button>
+          <button id="good" class="round" aria-label={t('review.good')} title={t('review.good')}><Icon name="check" size={28} /></button>
+        </div>
+        <p id="how">{t('review.swipe')}</p>
+        <div id="done" class="end" hidden>
+          <p class="big"><Icon name="check" size={32} /></p>
+          <p>{t('review.done')}</p>
+          <a class="btn" href="/">{t('review.back')}</a>
+        </div>
+        <script>
+          import '../scripts/review.ts';
+        </script>
+      </>
+    )}
+    <p id="note" class="note" role="status" hidden></p>
+  </main>
 </App>
-
-<style>
-  .bar { height: 6px; background: var(--paper-dim); border-radius: 3px; overflow: hidden; margin-top: 0.25rem; }
-  #bar-fill { display: block; height: 100%; width: 0; background: var(--accent); border-radius: 3px; transition: width 0.35s cubic-bezier(0.2, 0.8, 0.2, 1); }
-  .count { text-align: right; color: var(--ink-mute); font-size: 0.875rem; margin: 0.35rem 0 0.75rem; }
-  .flash { position: relative; min-height: 15rem; padding: 2rem 1.25rem 1.5rem; display: grid; align-content: center; gap: 1rem; text-align: center; margin-bottom: 1rem; border-radius: 26px; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1); }
-  .lvl { position: absolute; top: 1.125rem; left: 1.125rem; display: grid; place-items: center; width: 2.125rem; height: 2.125rem; border-radius: 11px; font: 700 0.9375rem/1 var(--font-display); }
-  .front { display: grid; justify-items: center; gap: 0.75rem; }
-  #term { margin: 0; font: 600 2.25rem/1.2 var(--font-body); word-break: break-word; }
-  .ctx { margin: 0; max-width: 26rem; color: var(--ink-mute); font-size: 1rem; line-height: 1.5; }
-  .ctx :global(mark) { background: var(--saffron); color: var(--on-saffron); padding: 0 0.15em; border-radius: 2px; }
-  #back { border-top: 1px solid var(--rule); padding-top: 1rem; }
-  #back[hidden] { display: none; }
-  #meaning { margin: 0; font: 700 1.75rem/1.25 var(--font-display); color: var(--accent); word-break: break-word; }
-  #meaning.none { color: var(--ink-mute); font-size: 1.125rem; font-weight: 500; }
-  .parent { margin: 0.5rem 0 0; color: var(--ink-mute); }
-  .answer { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; }
-  .answer[hidden] { display: none; }
-  .hint { text-align: center; margin-top: 1rem; }
-  .empty { padding: 2rem 1.25rem; text-align: center; display: grid; gap: 1rem; justify-items: center; margin-top: 1rem; }
-  .empty[hidden] { display: none; }
-  .empty p { margin: 0; }
-  .big { color: var(--accent); }
-</style>
-
-<script>
-  import type { Learn } from '../lib/languages.ts';
-  import { speak } from '../scripts/voice.ts';
-  import { celebrate, xpFeedback } from '../scripts/celebrate.ts';
-
-  const root = document.getElementById('review');
-  if (root) {
-    const $ = (id: string) => document.getElementById(id)!;
-    const config = JSON.parse(root.dataset.config!) as {
-      rate: number;
-      lang: Learn;
-      cards: { term: string; translation: string; status: number; parent: string; sentence: string; parent_t: string | null }[];
-      i18n: { noMeaning: string; done: string };
-    };
-    let i = 0;
-    let fetched = ''; // meaning looked up for a card that had none
-
-    const say = (text: string) => speak(text, config.lang, config.rate);
-
-    /** The source sentence with the term marked, built from text nodes only (no HTML). */
-    function context(el: HTMLElement, sentence: string, term: string) {
-      el.replaceChildren();
-      el.hidden = !sentence;
-      const at = sentence.toLowerCase().indexOf(term);
-      if (at < 0) return void el.append(sentence);
-      const mark = document.createElement('mark');
-      mark.textContent = sentence.slice(at, at + term.length);
-      el.append(sentence.slice(0, at), mark, sentence.slice(at + term.length));
-    }
-
-    function render() {
-      const c = config.cards[i];
-      $('pos').textContent = String(i + 1);
-      $('bar-fill').style.width = (i / config.cards.length) * 100 + '%';
-      $('term').textContent = c.term;
-      context($('ctx'), c.sentence, c.term);
-      $('lvl').textContent = String(c.status);
-      $('lvl').className = `lvl st${c.status}`;
-      $('back').hidden = true;
-      $('answer').hidden = true;
-      $('show').hidden = false;
-      fetched = '';
-    }
-
-    async function reveal() {
-      const c = config.cards[i];
-      const m = $('meaning');
-      $('back').hidden = false;
-      $('show').hidden = true;
-      $('answer').hidden = false;
-      m.className = '';
-      m.textContent = c.translation || '…';
-      const p = $('parent');
-      p.hidden = !c.parent;
-      p.textContent = c.parent ? `→ ${c.parent}${c.parent_t ? ': ' + c.parent_t : ''}` : '';
-      say(c.term);
-      if (!c.translation) {
-        // Terms marked before their meaning loaded: look it up now and keep it.
-        try {
-          const r = await fetch(`/api/translate?lang=${config.lang}&q=${encodeURIComponent(c.term)}`);
-          const j = r.ok ? await r.json() : null;
-          if (config.cards[i] === c) {
-            fetched = j?.vi ?? '';
-            m.textContent = fetched || config.i18n.noMeaning;
-            if (!fetched) m.className = 'none';
-          }
-        } catch {
-          m.textContent = config.i18n.noMeaning;
-          m.className = 'none';
-        }
-      }
-    }
-
-    async function answer(correct: boolean) {
-      const c = config.cards[i];
-      $('good').setAttribute('disabled', '');
-      $('again').setAttribute('disabled', '');
-      const r = await fetch('/api/review', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ lang: config.lang, term: c.term, correct, translation: fetched }),
-      });
-      const xp = r.ok ? (await r.json()).xp : undefined;
-      const last = i + 1 >= config.cards.length;
-      if (!last) await xpFeedback(xp);
-      $('good').removeAttribute('disabled');
-      $('again').removeAttribute('disabled');
-      i++;
-      if (i < config.cards.length) return render();
-      root!.hidden = true;
-      $('done').hidden = false;
-      celebrate(config.i18n.done, xp);
-    }
-
-    $('show').addEventListener('click', reveal);
-    $('say').addEventListener('click', () => say(config.cards[i].term));
-    $('good').addEventListener('click', () => answer(true));
-    $('again').addEventListener('click', () => answer(false));
-    render();
-  }
-</script>

@@ -1,0 +1,11 @@
+---
+// The level row of the word panel and the flashcards: ignore, 1 to 5, known.
+import Icon from './Icon.astro';
+import { IGNORED, KNOWN, LEARNING } from '../lib/terms.ts';
+const { t } = Astro.locals;
+---
+<div class="levels" role="group" aria-label={t('st.learning')}>
+  <button data-s={IGNORED} aria-label={t('st.ignore')} title={t('st.ignore')}><Icon name="ignore" size={20} /></button>
+  {LEARNING.map((n) => <button data-s={n}>{n}</button>)}
+  <button data-s={KNOWN} aria-label={t('st.known')} title={t('st.known')}><Icon name="check" size={20} /></button>
+</div>

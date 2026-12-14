@@ -404,14 +404,31 @@ describe('security', { concurrency: false }, () => {
 
   test('B1 linking a base word creates it at the same level; an empty parent unlinks', { skip: !up && 'dev server not running' }, async () => {
     const c = await new Client().signup('Linker');
-    const linked = await c.json('/api/words', { term: 'went', translation: 'đã đi', status: 3, parent: 'Go' });
+    const go = `go${RUN}`; // never looked up before, so nobody's remembered meaning shows
+    const linked = await c.json('/api/words', { term: 'went', translation: 'đã đi', status: 3, parent: go.toUpperCase() });
     assert.deepEqual(linked.body.parent, { t: '', s: 3 }, 'base word created and returned');
     const rows = () => sql(`SELECT term, status, parent FROM words w JOIN users u ON u.id = w.user_id WHERE u.email = '${c.email}' ORDER BY term`);
-    assert.deepEqual(rows().map((r) => [r.term, r.status, r.parent]), [['go', 3, ''], ['went', 3, 'go']]);
+    assert.deepEqual(rows().map((r) => [r.term, r.status, r.parent]), [[go, 3, ''], ['went', 3, go]]);
     assert.equal((await c.json('/api/words', { term: 'went', status: 4 })).body.parent, null, 'parent omitted: link kept');
-    assert.equal(rows()[1].parent, 'go');
+    assert.equal(rows()[1].parent, go);
     await c.json('/api/words', { term: 'went', status: 4, parent: '' });
     assert.equal(rows()[1].parent, '', 'empty parent unlinks');
+  });
+
+  test('R2 the flashcards page: the cards that are due, or a word about having none', { skip: !up && 'dev server not running' }, async () => {
+    const c = await new Client().signup('Cards');
+    assert.ok(!(await c.text('/review')).includes('id="deck"'), 'nothing to review yet');
+    await c.json('/api/words', { term: 'lantern', translation: 'đèn lồng', status: 1 });
+    await c.json('/api/words', { term: 'candle', status: 3 });
+    const page = await c.text('/review');
+    assert.match(page, /id="deck"/);
+    assert.match(page, /lantern/);
+    assert.ok(!page.includes('candle'), 'due in three days');
+    // Changing the meaning on a card keeps it due; choosing a level by hand does not.
+    await c.json('/api/words', { term: 'lantern', translation: 'cái đèn lồng', status: 1 });
+    assert.match(await c.text('/review'), /cái đèn lồng/);
+    await c.json('/api/words', { term: 'lantern', status: 4 });
+    assert.ok(!(await c.text('/review')).includes('lantern'));
   });
 
   test('P1 phrases: at most 5 words, and the source sentence is kept for flashcards', { skip: !up && 'dev server not running' }, async () => {

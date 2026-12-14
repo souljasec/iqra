@@ -786,3 +786,26 @@ test('a chosen word: what it starts with and what the dictionary adds', () => {
   assert.equal(own.meaning, 'đã đi');
   assert.deepEqual([chosenWord('a b', '', true, '').savable, chosenWord('a b c d e f', '', false, '').savable], [false, false]);
 });
+
+import { around, baseLine, isSettled, lean, progress, putBack } from '../src/lib/cards.ts';
+
+test('flashcards: the count, and a card whose answer was not saved comes next', () => {
+  assert.deepEqual([progress(20, 20), progress(16, 20), progress(0, 20)], [{ at: 1, done: 0 }, { at: 5, done: 0.2 }, { at: 20, done: 1 }]);
+  assert.equal(progress(0, 0).done, 1);
+  assert.deepEqual(putBack(['b', 'c'], 'a'), ['b', 'a', 'c']);
+  assert.deepEqual(putBack([], 'a'), ['a']);
+  assert.deepEqual([200, 404, 409, 400, 401, 500].map(isSettled), [true, true, true, false, false, false]);
+});
+
+test('flashcards: the card leans with the finger', () => {
+  assert.deepEqual(lean(0, 300), { angle: 0, sure: 0 });
+  assert.deepEqual(lean(150, 300), { angle: 6, sure: 1 });
+  assert.deepEqual(lean(-900, 300), { angle: -12, sure: 1 });
+  assert.equal(lean(-45, 300).sure, 0.5);
+});
+
+test('flashcards: the term in its sentence, and its base word', () => {
+  assert.deepEqual(around('He Went home.', 'went'), ['He ', 'Went', ' home.']);
+  assert.equal(around('He left.', 'went'), null);
+  assert.deepEqual([baseLine({ parent: 'go', parent_t: 'đi' }), baseLine({ parent: 'go', parent_t: null }), baseLine({ parent: '', parent_t: null })], ['→ go: đi', '→ go', '']);
+});
