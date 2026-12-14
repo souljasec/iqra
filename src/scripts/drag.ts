@@ -1,6 +1,6 @@
 // A drag along one direction that follows the finger. The browser keeps the other direction for
 // scrolling: the element needs the matching `touch-action` in CSS (pan-y for 'x', pan-x for 'y').
-import { axisOf, type Axis } from '../lib/gesture.ts';
+import { axisOf, letGo, type Axis } from '../lib/gesture.ts';
 
 type Follow = {
   /** Asked once, when the finger starts moving: false leaves the gesture alone. */
@@ -80,3 +80,38 @@ function swallowClick(el: HTMLElement) {
 }
 
 export const drag = (el: HTMLElement, axis: Axis, on: Follow) => new Drag(el, axis, on);
+
+/**
+ * A sheet that is pulled down to close. It can also scroll: a pull counts only when it starts at the
+ * top and goes down, and then the browser must not scroll with it.
+ */
+export function pullDown(el: HTMLElement, may: () => boolean, close: () => void) {
+  let from = 0;
+  let ours: boolean | null = null; // decided by the first movement
+  el.addEventListener('touchstart', (e) => {
+    from = e.touches[0].clientY;
+    ours = null;
+  }, { passive: true });
+  el.addEventListener('touchmove', (e) => {
+    ours ??= may() && el.scrollTop <= 0 && e.touches[0].clientY > from;
+    if (ours) e.preventDefault();
+  }, { passive: false });
+  drag(el, 'y', {
+    may: () => ours === true,
+    move: (d) => (el.style.transform = `translateY(${Math.max(0, d)}px)`),
+    end(d, speed) {
+      const down = letGo(d, speed, el.offsetHeight) === 1;
+      slide(el, Math.max(0, d), down ? el.offsetHeight : 0).then(() => down && close());
+    },
+  });
+}
+
+/** Moves on from where the finger left it. */
+async function slide(el: HTMLElement, from: number, to: number) {
+  const move = el.animate([{ transform: `translateY(${from}px)` }, { transform: `translateY(${to}px)` }], {
+    duration: matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 220,
+    easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)',
+  });
+  el.style.transform = '';
+  await move.finished;
+}

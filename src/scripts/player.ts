@@ -149,9 +149,13 @@ export function pause() {
 
 export const isPlaying = () => playing;
 
+/** The words on screen go away: a chosen one is let go. */
+const leave = () => reader.dispatchEvent(new Event('leave'));
+
 /** To the next line (1) or the one before (-1). */
 function go(step: number) {
   if (!units.length) return;
+  if (one) leave();
   show(lineNow() + step);
   start();
   sound.choose(at);
@@ -186,6 +190,7 @@ seek.addEventListener('input', () => {
 });
 $('mode').addEventListener('click', () => {
   pause();
+  leave();
   one = !one;
   $('mode').setAttribute('aria-pressed', String(one));
   reader.classList.toggle('one', one);

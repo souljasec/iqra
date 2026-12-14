@@ -756,3 +756,33 @@ test('player: how far a recording is', () => {
 });
 
 test('only the two themes are stored', () => assert.deepEqual(['dim', 'light', 'x', null].map(isTheme), [true, true, false, false]));
+
+import { bubbleAt, offers } from '../src/lib/sheet.ts';
+
+test('bubble: above the word, inside the screen, below when there is no room', () => {
+  const area = { left: 0, right: 360, top: 66, bottom: 640 };
+  const at = (left: number, top: number) => bubbleAt({ left, right: left + 50, top, bottom: top + 30 }, { width: 120, height: 50 }, area);
+  assert.deepEqual(at(150, 300), { left: 115, top: 244 });
+  assert.deepEqual([at(0, 300).left, at(310, 300).left], [10, 230], 'kept off both edges');
+  assert.equal(at(150, 100).top, 136, 'below a word right under the top bar');
+});
+
+test('meanings on offer: each once, without the chosen one, three at most', () => {
+  assert.deepEqual(offers(['go', 'Đi', 'đi', 'chạy', ''], 'đi '), ['go', 'chạy']);
+  assert.deepEqual(offers(['a', 'b', 'c', 'd'], 'x'), ['a', 'b', 'c']);
+});
+
+import { addAnswer, chosenWord } from '../src/lib/sheet.ts';
+
+test('a chosen word: what it starts with and what the dictionary adds', () => {
+  const c = chosenWord('Went', 'He went home.', false, '');
+  assert.deepEqual([c.term, c.savable, c.meaning, c.found, c.state], ['went', true, '', [], 'asking']);
+  addAnswer(c, { vi: 'đi', alts: ['rời'] });
+  assert.deepEqual([c.meaning, c.found, c.state], ['đi', ['đi', 'rời'], 'done']);
+  const own = chosenWord('went', '', false, 'đã đi');
+  addAnswer(own, { vi: 'đi' });
+  assert.deepEqual([own.meaning, own.found], ['đã đi', ['đã đi', 'đi']], 'the student’s own meaning stays');
+  addAnswer(own, null);
+  assert.equal(own.meaning, 'đã đi');
+  assert.deepEqual([chosenWord('a b', '', true, '').savable, chosenWord('a b c d e f', '', false, '').savable], [false, false]);
+});

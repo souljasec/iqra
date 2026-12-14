@@ -1,6 +1,7 @@
 // The "Aa" sheet: text size and pages or scrolling (kept on this device), light or dim (kept in the
 // account). Also the ring with today's XP beside it.
-import { layOut, setView, paged } from './pages.ts';
+import { pullDown } from './drag.ts';
+import { computer, layOut, setView, paged } from './pages.ts';
 import { recall, remember } from './store.ts';
 import type { View } from '../lib/pages.ts';
 
@@ -15,6 +16,8 @@ $('look-open').addEventListener('click', () => {
 });
 // A tap outside the sheet lands on the dialog itself.
 sheet.addEventListener('click', (e) => (e.target === sheet || (e.target as Element).closest('[data-close]')) && sheet.close());
+
+pullDown(sheet, () => !computer.matches, () => sheet.close());
 
 /** Shows which of a row's choices is on. */
 const mark = (row: string, value: string) =>

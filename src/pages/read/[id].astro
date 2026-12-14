@@ -56,7 +56,8 @@ const config = {
   terms,
   i18n: {
     failed: t('read.failed'),
-    other: t('read.other'),
+    saveFailed: t('settings.failed'),
+    unlink: t('parent.unlink'),
     listenSentence: t('read.listenSentence'),
     textDone: t('xp.textDone'),
   },
@@ -137,7 +138,6 @@ const config = {
     </div>
 
     <div id="player" data-config={JSON.stringify({ lang: text.lang, rate: user.speech_rate, audio, cues })}>
-      <p id="note" role="status" data-no-voice={t('player.noVoice')} data-hint={t('read.hint')} hidden></p>
       <input id="seek" class="line" type="range" min="0" max="1" step="any" value="0" disabled={!audio} aria-label={t('player.seek')} aria-hidden={!audio} />
       <button id="mode" class="ctl" aria-pressed="false" aria-label={t('player.mode')} title={t('player.mode')}><Icon name="line" /></button>
       <button id="prev" class="ctl" aria-label={t('player.prev')}><Icon name="back" size={26} /></button>
@@ -184,6 +184,12 @@ const config = {
     </div>
   </dialog>
 
+  <p id="note" role="status" data-no-voice={t('player.noVoice')} data-hint={t('read.hint')} hidden></p>
+  <div id="bubble" hidden>
+    <button id="bubble-level" aria-label={t('read.add')}><Icon name="plus" size={18} /></button>
+    <button id="bubble-open" aria-label={t('read.details')} aria-describedby="bubble-meaning"><span id="bubble-meaning" lang={meaning} dir="auto" aria-live="polite"></span><Icon name="chevron" size={18} /></button>
+  </div>
+
   <div id="pick" hidden role="status">
     <span>{t('read.pickEnd')}</span>
     <button id="pick-cancel" class="btn quiet">{t('read.cancel')}</button>
@@ -192,49 +198,49 @@ const config = {
   <div id="sheet" hidden data-config={JSON.stringify(config)}>
     <div class="resizer" role="separator" aria-orientation="vertical" aria-label={t('read.resize')} title={t('read.resize')}></div>
     <section class="panel sheet" role="dialog" aria-modal="false" aria-labelledby="term">
-      <div class="grip" data-close aria-hidden="true"></div>
-      <button class="close" data-close aria-label={t('read.close')}><Icon name="close" /></button>
+      <div class="grip" aria-hidden="true"></div>
       <div class="head">
-        <button id="say" class="icon-btn" aria-label={t('read.listen')}><Icon name="speaker" /></button>
         <span id="term" lang={text.lang} dir="auto"></span>
+        <button id="say" class="ear" aria-label={t('read.listen')}><Icon name="speaker" /></button>
+        <button class="close" aria-label={t('read.close')}><Icon name="close" size={20} /></button>
       </div>
-      <p id="vi" class="vi" lang={meaning} dir="auto" aria-live="polite"></p>
-      <p id="alts" class="alts" dir="auto"></p>
 
-      <div id="status-box" hidden>
-        <div class="status" role="group" aria-label={t('st.learning')}>
-          {LEARNING.map((n) => <button data-s={n} class={`st${n}`}>{n}</button>)}
-          <button data-s={KNOWN} class="known"><Icon name="check" size={18} /> {t('st.known')}</button>
+      <div class="group">
+        <label class="label" for="meaning"><Icon name="meanings" />{t('read.meanings')}</label>
+        <textarea id="meaning" rows="1" maxlength="500" lang={meaning} dir="auto" autocapitalize="none" enterkeyhint="done" aria-label={t('read.own')}></textarea>
+        <div id="alts" lang={meaning}></div>
+      </div>
+
+      <div id="level-box" class="group">
+        <div class="levels" role="group" aria-label={t('st.learning')}>
+          <button data-s={IGNORED} aria-label={t('st.ignore')} title={t('st.ignore')}><Icon name="ignore" size={20} /></button>
+          {LEARNING.map((n) => <button data-s={n}>{n}</button>)}
+          <button data-s={KNOWN} aria-label={t('st.known')} title={t('st.known')}><Icon name="check" size={20} /></button>
         </div>
-        <div class="status-sub">
+        <div class="level-sub">
           <span class="hint">{t('st.hint')}</span>
-          <span>
-            <button data-s={IGNORED} class="link">{t('st.ignore')}</button>
-            <button id="remove" class="link" hidden>{t('st.remove')}</button>
-          </span>
+          <button id="remove" class="link" hidden>{t('st.remove')}</button>
         </div>
       </div>
 
-      <div id="parent-box" hidden>
-        <p id="parent-linked" class="parent-linked" hidden>
-          <span class="eyebrow">{t('parent.label')}</span>
-          <span id="parent-text" lang={text.lang} dir="auto"></span>
-          <button id="parent-unlink" class="link">{t('parent.unlink')}</button>
-        </p>
-        <div id="parent-pick" class="parent-pick" hidden>
-          <span class="eyebrow">{t('parent.suggest')}</span>
+      <div id="parent-box" class="group" hidden>
+        <div class="tags">
+          <span class="label"><Icon name="tag" />{t('parent.label')}</span>
           <span id="parent-chips"></span>
-          <button id="parent-other" class="link">{t('parent.other')}</button>
-          <form id="parent-form" hidden>
-            <input id="parent-input" type="text" dir="auto" lang={text.lang} autocapitalize="none" placeholder={text.lang === 'en' ? t('parent.placeholder') : undefined} aria-label={t('parent.label')} />
-            <button class="btn small">{t('parent.link')}</button>
-          </form>
+          <button id="parent-add" class="plus" aria-label={t('parent.other')}><Icon name="plus" size={18} /></button>
         </div>
+        <form id="parent-form" hidden>
+          <input id="parent-input" type="text" dir="auto" lang={text.lang} autocapitalize="none" enterkeyhint="done" placeholder={text.lang === 'en' ? t('parent.placeholder') : undefined} aria-label={t('parent.label')} />
+          <button class="btn small">{t('parent.link')}</button>
+        </form>
       </div>
 
-      <button id="whole" class="btn quiet small">{t('read.whole')}</button>
-      <div id="ex" hidden>
-        <h2 class="eyebrow">{t('read.examples')}</h2>
+      <div id="whole-box" class="group">
+        <button id="whole" class="btn secondary block">{t('read.whole')}</button>
+        <div id="whole-tr"></div>
+      </div>
+      <div id="ex" class="group" hidden>
+        <h2 class="label">{t('read.examples')}</h2>
         <div id="ex-list"></div>
       </div>
     </section>

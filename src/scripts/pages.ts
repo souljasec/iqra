@@ -20,6 +20,9 @@ const smooth = (yes: boolean): ScrollBehavior => (yes && !calm.matches ? 'smooth
 const view = (): View => viewFor(computer.matches, recall('view'));
 export const paged = () => reader.dataset.view === 'pages' && !reader.classList.contains('one');
 
+/** The text does not scroll up and down: it has pages, or shows one sentence. */
+export const fixed = () => reader.dataset.view === 'pages' || reader.classList.contains('one');
+
 let count = 1;
 let turning: number | null = null; // the page being turned to
 let place = openAt(recall(PLACE), sentences.length); // the sentence the reader is at

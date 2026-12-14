@@ -1,5 +1,5 @@
 // The reader panel's rules for saving a term (pure; the reader script does the requests and the DOM).
-import type { Status, Term } from './terms.ts';
+import { isTooLong, type Status, type Term } from './terms.ts';
 import { keyOf } from './tokenize.ts';
 
 /** The sentence a term was saved from, kept for its flashcard; none when the term is the whole sentence. */
@@ -45,4 +45,53 @@ export const spokenAt = (starts: number[], charIndex: number) => starts.filter((
 export function scrollFor(top: number, bottom: number, header: number, limit: number): number {
   if (bottom > limit) return Math.min(bottom - limit, top - header - 16);
   return top < header + 8 ? top - header - 16 : 0;
+}
+
+/** The word or phrase the student chose, with what is known about it so far. */
+export type Chosen = {
+  q: string; // as written in the text
+  term: string; // as saved
+  sentence: string; // the one it stands in
+  savable: boolean; // not a sentence, nor parts of two
+  meaning: string; // the one shown, saved along with a level
+  found: string[]; // all there are to pick from
+  state: 'asking' | 'done';
+};
+
+/** A fresh choice. `own` is the meaning saved with it ('' = none): it shows at once, the dictionary only adds to it. */
+export const chosenWord = (q: string, sentence: string, acrossSentences: boolean, own: string): Chosen => ({
+  q, sentence, term: keyOf(q), savable: !acrossSentences && !isTooLong(q), meaning: own, found: own ? [own] : [], state: 'asking',
+});
+
+/** A dictionary's answer; null = it could not be asked. */
+export type Answer = { vi?: string; alts?: string[] };
+
+/** Adds the dictionary's answer. A meaning that is already there, also one typed meanwhile, stays. */
+export function addAnswer(c: Chosen, answer: Answer | null) {
+  c.state = 'done';
+  if (!answer?.vi) return;
+  c.found.push(answer.vi, ...(answer.alts ?? []));
+  c.meaning ||= answer.vi;
+}
+
+type Box = { left: number; right: number; top: number; bottom: number };
+
+/**
+ * Where the bubble goes: centred above the word, kept `gap` px inside the screen; below the word
+ * when the top bar leaves no room. `area` is the part of the screen between the bars.
+ */
+export function bubbleAt(word: Box, size: { width: number; height: number }, area: Box, gap = 10): { left: number; top: number } {
+  const middle = (word.left + word.right) / 2 - size.width / 2;
+  const left = Math.max(area.left + gap, Math.min(middle, area.right - size.width - gap));
+  const above = word.top - size.height - 6;
+  return { left, top: above >= area.top ? above : word.bottom + 6 };
+}
+
+/** Up to three meanings to offer below the chosen one, each once. More would push the levels off the panel. */
+export function offers(found: string[], chosen: string): string[] {
+  const seen = new Set(['', chosen.trim().toLowerCase()]);
+  return found.filter((m) => {
+    const k = m.trim().toLowerCase();
+    return !seen.has(k) && seen.add(k);
+  }).slice(0, 3);
 }

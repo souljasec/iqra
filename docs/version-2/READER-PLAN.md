@@ -1,6 +1,6 @@
 # Plan: reader, player and flashcards (2.2)
 
-Status: **choices confirmed 2026-12-14; steps 1 and 2 of 6 built.** Written 2026-12-14 from ten LingQ App Store screenshots and the code at 2.1.0.
+Status: **choices confirmed 2026-12-14; steps 1 to 3 of 6 built.** Written 2026-12-14 from ten LingQ App Store screenshots and the code at 2.1.0.
 
 **Goal:** the reader feels like a finished phone app on iPhone and Android: full screen, swipes that follow the finger, a player without gaps or jumps.
 
