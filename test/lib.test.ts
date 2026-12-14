@@ -719,3 +719,40 @@ test('first-time setup: every page leads to it until it is done', () => {
 test('flags: one for every language', () => {
   assert.equal(new Set(LEARN.map((l) => FLAGS[l])).size, LEARN.length);
 });
+
+import { openAt, pageAt, savePlace, sentenceOn, viewFor } from '../src/lib/pages.ts';
+import { axisOf, letGo, swipeStep } from '../src/lib/gesture.ts';
+import { heard } from '../src/lib/player.ts';
+import { isTheme } from '../src/lib/prefs.ts';
+
+test('pages: phones turn pages unless scrolling was chosen; computers scroll', () => {
+  assert.deepEqual([viewFor(false, null), viewFor(false, 'scroll'), viewFor(false, 'x'), viewFor(true, 'pages')], ['pages', 'scroll', 'pages', 'scroll']);
+});
+
+test('pages: which page, and which sentence stands for it', () => {
+  assert.deepEqual([pageAt(0, 390), pageAt(389, 390), pageAt(389.6, 390), pageAt(-5, 390), pageAt(800, 390), pageAt(9, 0)], [0, 0, 1, 0, 2, 0]);
+  // Sentence 3 is so long that nothing starts on page 2; page 4 is the finishing page.
+  const pages = [0, 0, 1, 1, 3];
+  assert.deepEqual([0, 1, 2, 3, 4].map((p) => sentenceOn(pages, p)), [0, 2, 3, 4, 4]);
+  assert.equal(sentenceOn([], 0), 0);
+});
+
+test('pages: the place is kept as a sentence; old ones were a share of the text', () => {
+  assert.equal(openAt(savePlace(7), 20), 7);
+  assert.deepEqual(['0.5', '1', '0', null, 'x', 's99', 's-1'].map((r) => openAt(r, 21)), [10, 20, 0, 0, 0, 0, 0]);
+  assert.equal(openAt('s1', 0), 0, 'a text without sentences');
+});
+
+test('gestures: direction, and what letting go does', () => {
+  assert.deepEqual([axisOf(3, 4), axisOf(12, 4), axisOf(-4, 12)], [null, 'x', 'y']);
+  assert.deepEqual([letGo(150, 0, 400), letGo(-150, 0, 400), letGo(50, 0, 400)], [1, -1, 0], 'far enough, or back');
+  assert.deepEqual([letGo(20, 0.9, 400), letGo(-20, -0.9, 400), letGo(300, -0.9, 400)], [1, -1, 0], 'a flick, and one that takes it back');
+  assert.deepEqual([swipeStep(-1, false), swipeStep(1, false), swipeStep(-1, true), swipeStep(0, false)], [1, -1, -1, 0]);
+});
+
+test('player: how far a recording is', () => {
+  assert.deepEqual(heard([0, 4], 1, 6, 8), { whole: 0.75, line: 0.5 });
+  assert.deepEqual(heard([0, 4], 0, 1, NaN), { whole: 0, line: 0 }, 'length not known yet');
+});
+
+test('only the two themes are stored', () => assert.deepEqual(['dim', 'light', 'x', null].map(isTheme), [true, true, false, false]));

@@ -601,6 +601,16 @@ describe('security', { concurrency: false }, () => {
     }
   });
 
+  test('T1 the reader changes the theme of one account, and only to a known one', { skip: !up && 'dev server not running' }, async () => {
+    const c = await new Client().signup('Painter');
+    const other = await new Client().signup('Neighbour');
+    assert.equal((await new Client().json('/api/theme', { theme: 'dim' })).status, 401);
+    assert.equal((await c.json('/api/theme', { theme: 'x"><b>' })).status, 400);
+    assert.equal((await c.json('/api/theme', null)).status, 400);
+    assert.equal((await c.json('/api/theme', { theme: 'dim' })).status, 200);
+    assert.deepEqual(sql(`SELECT theme FROM users WHERE email IN ('${c.email}', '${other.email}') ORDER BY theme`).map((u) => u.theme), ['dim', 'light']);
+  });
+
   test('L2 a saved meaning is shown only in its own language', { skip: !up && 'dev server not running' }, async () => {
     const c = await new Client().signup('Switcher');
     const word = `qq${RUN}`;

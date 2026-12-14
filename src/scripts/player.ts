@@ -1,20 +1,26 @@
 // The player under a text, and sentence mode (one line at a time). A text with a recording plays
 // it, line by line as timed; one without is read by the device's voice, sentence by sentence.
 import { brand } from '../brand/brand';
-import { followBy, nextSpeed, playFrom, savedSpeed } from '../lib/player.ts';
+import { letGo, swipeStep } from '../lib/gesture.ts';
+import { nextSpeed, playFrom, savedSpeed } from '../lib/player.ts';
 import { spokenAt } from '../lib/sheet.ts';
 import type { Learn } from '../lib/languages.ts';
 import { keepAwake, lockScreen } from './device.ts';
-import { DeviceVoice, Recording, type Reports } from './sound.ts';
+import { drag } from './drag.ts';
+import { calm, here, layOut, reveal, sentences, setPlace } from './pages.ts';
+import { DeviceVoice, Recording, type Reports, type Sound } from './sound.ts';
+import { recall, remember } from './store.ts';
 import { hasVoice } from './voice.ts';
 
 const $ = (id: string) => document.getElementById(id)!;
 const bar = $('player');
+const reader = $('reader');
+const seek = $('seek') as HTMLInputElement;
 const { lang, rate, audio: src, cues } = JSON.parse(bar.dataset.config!) as { lang: Learn; rate: number; audio: string; cues: number[] };
 // A recording is timed by the body's lines, which are the paragraphs on screen.
 const units = [...document.querySelectorAll<HTMLElement>(src ? '#text p' : '#text .s')];
-const SPEED_KEY = `${brand.storagePrefix}.speed`;
 let at = 0;
+let begun = false; // until something is played, the player is wherever the reader is
 let playing = false;
 let one = false; // sentence mode
 let heardAll = false;
@@ -27,22 +33,30 @@ function show(i: number) {
   units.forEach((u, n) => u.classList.toggle('current', n === at));
   // A sentence is inside a paragraph: hide the paragraphs without the current one too.
   document.querySelectorAll('#text p').forEach((p) => p.classList.toggle('has-current', p === units[at] || p.contains(units[at])));
-  $('line').textContent = `${at + 1}/${units.length}`;
+  $('line').textContent = `${at + 1} / ${units.length}`;
   $('line-tr').textContent = '';
   unmark();
+  if (!src) showSeek(at / Math.max(1, units.length - 1));
+  if (one) setPlace(sentences.findIndex((s) => units[at].contains(s)));
 }
 
-/** The part of the screen that shows text, between the top bar and the player. */
-const view = () => ({ top: (document.querySelector('.top')?.getBoundingClientRect().bottom ?? 0) + 16, bottom: bar.getBoundingClientRect().top - 8 });
-const calm = matchMedia('(prefers-reduced-motion: reduce)');
+function showSeek(part: number) {
+  seek.value = String(part);
+  seek.style.setProperty('--at', String(part));
+}
 
-/** Moves the text only when the line being heard is off screen, and never against the reader. */
-function follow() {
-  if (one || !following) return;
-  const by = followBy(units[at].getBoundingClientRect(), view());
-  if (by) scrollBy({ top: by, behavior: calm.matches ? 'auto' : 'smooth' });
+/** The line the reader is looking at. */
+const lineHere = () => Math.max(0, units.findIndex((u) => u.contains(sentences[here()])));
+
+/** The line to play: the player's own, or where the reader is until something has been played. */
+const lineNow = () => (begun ? at : lineHere());
+
+/** Turns the page (or scrolls) only when what is being heard is off screen, and never against the reader. */
+function follow(el: Element | undefined) {
+  if (el && !one && following) reveal(el);
 }
 for (const moved of ['wheel', 'touchmove'] as const) addEventListener(moved, () => (following = false), { passive: true });
+$('where').addEventListener('input', () => (following = false));
 
 const unmark = () => document.querySelectorAll('#text .now').forEach((w) => w.classList.remove('now'));
 
@@ -61,13 +75,15 @@ function markWord(char: number) {
     return before.toString().length - indent;
   });
   unmark();
-  words[spokenAt(starts, char)]?.classList.add('now');
+  const word = words[spokenAt(starts, char)];
+  word?.classList.add('now');
+  follow(word);
 }
 
 function setPlaying(on: boolean) {
   playing = on;
   bar.classList.toggle('playing', on);
-  $('play').setAttribute('aria-pressed', String(on));
+  $('play').setAttribute('aria-label', (on ? $('play').dataset.pause : $('play').dataset.play)!);
   keepAwake(on);
   if (!on) unmark();
 }
@@ -77,26 +93,50 @@ function setPlaying(on: boolean) {
 const reports: Reports = {
   line(i) {
     show(i);
-    follow();
+    follow(units[i]);
   },
   word: markWord,
+  progress(whole, line) {
+    showSeek(whole);
+    // A long line can run onto the next page: go with the word that is probably being said.
+    const words = units[at].querySelectorAll('.w');
+    follow(words[Math.floor(line * (words.length - 1))]);
+  },
   stopped: () => setPlaying(false),
   ended() {
     heardAll = !one && at === units.length - 1;
     setPlaying(false);
   },
 };
-const sound = src ? new Recording(src, cues, reports) : new DeviceVoice(units.map(spoken), lang, rate, reports);
+const sound: Sound = src ? new Recording(src, cues, reports) : new DeviceVoice(units.map(spoken), lang, rate, reports);
+
+/** A short message above the player. */
+export function note(text: string) {
+  $('note').textContent = text;
+  $('note').hidden = !text;
+}
+
+/** Says so when this device has no voice for the language. */
+function canPlay() {
+  const silent = !src && !hasVoice(lang);
+  note(silent ? $('note').dataset.noVoice! : '');
+  return units.length > 0 && !silent;
+}
+
+/** The player has a place of its own from now on, and the text follows it. */
+function start() {
+  begun = following = true;
+  heardAll = false;
+  reader.classList.add('heard');
+}
 
 function play() {
-  $('no-voice').hidden = !!src || hasVoice(lang);
-  if (!$('no-voice').hidden || !units.length) return;
-  const from = playFrom(at, heardAll, one);
+  if (!canPlay()) return;
+  const from = playFrom(lineNow(), heardAll, one);
   if (from !== at) show(from); // the same line keeps its translation
-  heardAll = false;
-  following = true;
+  start();
   setPlaying(true);
-  follow();
+  follow(units[at]);
   sound.play(at, one);
 }
 
@@ -109,15 +149,15 @@ export function pause() {
 
 export const isPlaying = () => playing;
 
-function go(i: number) {
+/** To the next line (1) or the one before (-1). */
+function go(step: number) {
   if (!units.length) return;
-  heardAll = false;
-  following = true;
-  show(i);
+  show(lineNow() + step);
+  start();
   sound.choose(at);
   // In sentence mode, moving to a line reads it.
   if (playing || one) play();
-  else follow();
+  else follow(units[at]);
 }
 
 function setSpeed(x: number) {
@@ -125,41 +165,66 @@ function setSpeed(x: number) {
   sound.setSpeed(x);
 }
 
-let speed = 1;
-try {
-  speed = savedSpeed(localStorage.getItem(SPEED_KEY));
-} catch {} // private mode: normal speed
+let speed = savedSpeed(recall('speed'));
 setSpeed(speed);
 
 // ---- controls --------------------------------------------------------------
 
 $('play').addEventListener('click', () => (playing ? pause() : play()));
-$('prev').addEventListener('click', () => go(at - 1));
-$('next').addEventListener('click', () => go(at + 1));
+$('prev').addEventListener('click', () => go(-1));
+$('next').addEventListener('click', () => go(1));
 $('speed').addEventListener('click', () => {
   speed = nextSpeed(speed);
   setSpeed(speed);
-  try {
-    localStorage.setItem(SPEED_KEY, String(speed));
-  } catch {}
+  remember('speed', speed);
+});
+seek.disabled = !sound.seek;
+seek.addEventListener('input', () => {
+  begun = following = true;
+  seek.style.setProperty('--at', seek.value);
+  sound.seek?.(Number(seek.value));
 });
 $('mode').addEventListener('click', () => {
   pause();
   one = !one;
   $('mode').setAttribute('aria-pressed', String(one));
-  $('text').classList.toggle('one', one);
-  $('line-box').hidden = !one;
-  show(at);
+  reader.classList.toggle('one', one);
+  show(lineNow());
+  begun = true;
+  layOut(); // back in the text: at this line
 });
+
+// Sentence mode: the line follows the finger, and the next one comes in from the other side.
+const flow = $('flow');
+const rtl = $('pages').dir === 'rtl';
+drag($('pages'), 'x', {
+  may: (e) => one && e.pointerType !== 'mouse' && !$('text').classList.contains('holding'),
+  move(d) {
+    flow.style.transform = `translateX(${d}px)`;
+    flow.style.opacity = String(1 - Math.min(0.8, Math.abs(d) / innerWidth));
+  },
+  end(d, speed) {
+    const way = letGo(d, speed, innerWidth, 0.25);
+    const step = swipeStep(way, rtl);
+    const possible = step && at + step >= 0 && at + step < units.length;
+    flow.style.transform = flow.style.opacity = '';
+    if (possible) go(step); // at once: phones let sound start only during the touch
+    slideIn(possible ? -way * innerWidth * 0.5 : d, possible ? 0 : 1);
+  },
+});
+
+const slideIn = (from: number, opacity: number) =>
+  calm.matches || flow.animate([{ transform: `translateX(${from}px)`, opacity }, { transform: 'none', opacity: 1 }], { duration: 240, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)' });
+
 $('line-translate').addEventListener('click', () => {
   // The reader knows how to ask for a translation; it fills #line-tr.
   bar.dispatchEvent(new CustomEvent('translate-line', { detail: units[at].textContent!.replace(/\s+/g, ' ').trim() }));
 });
-if (src) lockScreen(document.querySelector('.ttl h2')!.textContent!, brand.name, { play, pause, previoustrack: () => go(at - 1), nexttrack: () => go(at + 1) });
+if (src) lockScreen(document.querySelector('.ttl h1')!.textContent!, brand.name, { play, pause, previoustrack: () => go(-1), nexttrack: () => go(1) });
 addEventListener('pagehide', pause);
 // The device voice is silenced when the phone is locked or the app is left, sometimes without a word.
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible' && !src && playing && !speechSynthesis.speaking) pause();
 });
 
-if (units.length) show(0);
+if (units.length) show(lineHere());

@@ -2,13 +2,17 @@
 import App from '../../layouts/App.astro';
 import Cover from '../../components/Cover.astro';
 import Icon from '../../components/Icon.astro';
+import { brand } from '../../brand/brand';
 import { getProgress, getText, markOpened, termsFor } from '../../lib/texts.ts';
 import { canEdit } from '../../lib/text-policy.ts';
 import { parseCues } from '../../lib/player.ts';
+import { today } from '../../lib/xp.ts';
 import { compoundsOf } from '../../lib/compounds.ts';
-import { meaningLang } from '../../lib/languages.ts';
+import { language, meaningLang } from '../../lib/languages.ts';
 import { findPhrases, keyOf, parse, termOf, wordsOf, type Token } from '../../lib/tokenize.ts';
 import { IGNORED, KNOWN, LEARNING, statusClass } from '../../lib/terms.ts';
+import { THEMES } from '../../lib/prefs.ts';
+import '../../styles/reader.css';
 
 const { t } = Astro.locals;
 const user = Astro.locals.user!;
@@ -19,7 +23,7 @@ await markOpened(user, text.id);
 const cues = parseCues(text.cues);
 const audio = cues.length ? text.audio : '';
 const paras = parse(text.body, text.lang);
-const [terms, progress] = await Promise.all([termsFor(user, text.lang, wordsOf(paras)), getProgress(user, text.id)]);
+const [terms, progress, day] = await Promise.all([termsFor(user, text.lang, wordsOf(paras)), getProgress(user, text.id), today(user)]);
 const finished = !!progress?.finished_at;
 const meaning = meaningLang(text.lang, user.meaning);
 // Saved phrases, and the language's multi-part words (saved or not), are shown and tapped as one.
@@ -41,6 +45,9 @@ const items = (sentence: Token[]): Item[] => {
   return out;
 };
 
+const about = [text.category, text.level ? t(`level.${text.level}` as 'level.1') : ''].filter(Boolean).join(' · ');
+const rtl = !!language(text.lang).rtl;
+
 const config = {
   rate: user.speech_rate,
   textId: text.id,
@@ -56,28 +63,37 @@ const config = {
 };
 ---
 
-<App title={text.title} back="/">
-  {canEdit(user, text) && <a slot="action" class="action" href={`/texts/edit?id=${text.id}`} aria-label={t('read.edit')}><Icon name="edit" /></a>}
-  <div id="progress" aria-hidden="true"></div>
+<App title={text.title} bare>
+  <main id="reader" data-text={text.id}>
+    <script is:inline define:vars={{ prefix: brand.storagePrefix }}>
+      // Before the first paint, so the text does not jump from scrolling to pages or change size.
+      // lib/pages.ts decides the same once the scripts are loaded.
+      const saved = (k) => { try { return localStorage.getItem(`${prefix}.${k}`); } catch { return null; } };
+      const scrolls = matchMedia('(min-width: 60rem) and (pointer: fine)').matches || saved('view') === 'scroll';
+      document.getElementById('reader').dataset.view = scrolls ? 'scroll' : 'pages';
+      if (saved('zoom')) document.documentElement.style.setProperty('--zoom', saved('zoom'));
+    </script>
+    <header class="rbar">
+      <a class="round" href="/" aria-label={t('read.library')}><Icon name="exit" /></a>
+      <input id="where" class="line" type="range" min="0" max="1" step="any" value="0" dir={rtl ? 'rtl' : 'ltr'} aria-label={t('read.where')} />
+      <button id="look-open" class="round aa" aria-label={t('read.look')} aria-haspopup="dialog">Aa</button>
+      <span id="ring" class="round" role="img" data-label={t('xp.today')} aria-label={`${day.xp}/${day.goal} ${t('xp.today')}`} style={`--done:${Math.min(1, day.xp / day.goal)}`}>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" /><circle class="done" cx="12" cy="12" r="9" pathLength="1" /></svg>
+      </span>
+    </header>
 
-  <div class="tools">
-  <ul class="legend">
-    <li><span class="sw st0"></span>{t('st.new')}</li>
-    <li><span class="sw ramp"></span>{t('st.learning')} 1–5</li>
-    <li><span class="sw known"></span>{t('st.known')}</li>
-  </ul>
-  <span class="zoom">
-    <button id="zoom-out" class="icon-btn" aria-label={t('read.smaller')} title={t('read.smaller')}>A−</button>
-    <button id="zoom-in" class="icon-btn" aria-label={t('read.bigger')} title={t('read.bigger')}>A+</button>
-  </span>
-  </div>
+    <div id="pages" dir={rtl ? 'rtl' : 'ltr'}>
+      <div id="snaps" aria-hidden="true"></div>
+      <div id="flow">
+        <div class="ttl">
+          <Cover category={text.category} id={text.id} moving />
+          <div>
+            <h1 lang={text.lang} dir="auto">{text.title}</h1>
+            {about && <p>{about}</p>}
+          </div>
+        </div>
 
-  <div class="ttl">
-    <Cover category={text.category} id={text.id} moving />
-    <h2 lang={text.lang} dir="auto">{text.title}</h2>
-  </div>
-
-  <article id="text" lang={text.lang} dir="auto">
+        <article id="text" lang={text.lang} dir="auto">
     {
       paras.map((para) => (
         <p>
@@ -97,31 +113,76 @@ const config = {
         </p>
       ))
     }
-  </article>
+        </article>
 
-  <div id="line-box" hidden>
-    <button id="line-translate" class="btn quiet small">{t('player.translate')}</button>
-    <p id="line-tr" lang={meaning} dir="auto" aria-live="polite"></p>
-  </div>
+        <section id="finish-page" dir="ltr">
+          <div class="finish">
+            <Cover category={text.category} id={text.id} />
+            <p id="finished-label" hidden={!finished}>{t('read.finished')}</p>
+            <p class="done-title" lang={text.lang} dir="auto">{text.title}</p>
+            <div id="finish-actions" hidden={finished}>
+              <button id="finish" class="btn block">{t('read.finish')}</button>
+            </div>
+            <a class="btn secondary block" href="/">{t('read.library')}</a>
+            <button id="unfinish" class="link" hidden={!finished}>{t('read.unfinish')}</button>
+          </div>
+        </section>
+      </div>
 
-  <div id="player" data-config={JSON.stringify({ lang: text.lang, rate: user.speech_rate, audio, cues })}>
-    <p id="no-voice" role="status" hidden>{t('player.noVoice')}</p>
-    <button id="mode" class="icon-btn" aria-pressed="false" aria-label={t('player.mode')} title={t('player.mode')}>☰</button>
-    <button id="prev" class="icon-btn" aria-label={t('player.prev')}>‹</button>
-    <button id="play" class="icon-btn" aria-pressed="false" aria-label={t('player.play')}><span class="on">❚❚</span><span class="off">▶</span></button>
-    <button id="next" class="icon-btn" aria-label={t('player.next')}>›</button>
-    <span id="line" class="hint"></span>
-    <button id="speed" class="icon-btn" aria-label={t('player.speed')}>1×</button>
-  </div>
-
-  <section class="finish card">
-    <p id="finished-label" hidden={!finished}><Icon name="check" /> {t('read.finished')}</p>
-    <div id="finish-actions" hidden={finished}>
-      <button id="finish" class="btn block">{t('read.finish')}</button>
+      <div id="line-box" dir="ltr">
+        <button id="line-translate" class="btn secondary small">{t('player.translate')}</button>
+        <p id="line-tr" lang={meaning} dir="auto" aria-live="polite"></p>
+        <span id="line" class="hint"></span>
+      </div>
     </div>
-    <button id="unfinish" class="btn quiet small" hidden={!finished}>{t('read.unfinish')}</button>
-  </section>
-  <p class="hint end">{t('read.hint')}</p>
+
+    <div id="player" data-config={JSON.stringify({ lang: text.lang, rate: user.speech_rate, audio, cues })}>
+      <p id="note" role="status" data-no-voice={t('player.noVoice')} data-hint={t('read.hint')} hidden></p>
+      <input id="seek" class="line" type="range" min="0" max="1" step="any" value="0" disabled={!audio} aria-label={t('player.seek')} aria-hidden={!audio} />
+      <button id="mode" class="ctl" aria-pressed="false" aria-label={t('player.mode')} title={t('player.mode')}><Icon name="line" /></button>
+      <button id="prev" class="ctl" aria-label={t('player.prev')}><Icon name="back" size={26} /></button>
+      <button id="play" aria-label={t('player.play')} data-play={t('player.play')} data-pause={t('player.pause')}><span class="off"><Icon name="playFill" size={30} /></span><span class="on"><Icon name="pauseFill" size={30} /></span></button>
+      <button id="next" class="ctl" aria-label={t('player.next')}><Icon name="chevron" size={26} /></button>
+      <button id="speed" class="ctl" aria-label={t('player.speed')}>1×</button>
+    </div>
+  </main>
+
+  <dialog id="look" class="sheet" autofocus aria-labelledby="look-title">
+    <div class="in">
+      <div class="grip" aria-hidden="true"></div>
+      <button class="close" data-close aria-label={t('read.close')}><Icon name="close" /></button>
+      <h2 id="look-title">{t('read.look')}</h2>
+      <div class="opt">
+        <span>{t('read.size')}</span>
+        <span class="step">
+          <button id="zoom-out" aria-label={t('read.smaller')}>A</button>
+          <output id="zoom">100%</output>
+          <button id="zoom-in" class="big" aria-label={t('read.bigger')}>A</button>
+        </span>
+      </div>
+      <div class="opt">
+        <span>{t('settings.theme')}</span>
+        <span class="seg">{THEMES.map((th) => <button data-theme={th} data-color={brand.themeColor[th]}>{t(`settings.theme.${th}`)}</button>)}</span>
+      </div>
+      <div class="opt view-opt">
+        <span>{t('read.view')}</span>
+        <span class="seg">
+          <button data-view="pages">{t('read.pages')}</button>
+          <button data-view="scroll">{t('read.scroll')}</button>
+        </span>
+      </div>
+      <div class="opt words-opt">
+        <span>{t('read.words')}</span>
+        <ul class="legend">
+          <li><span class="sw st0"></span>{t('st.new')}</li>
+          <li><span class="sw ramp"></span>{t('st.learning')} 1–5</li>
+          <li><span class="sw known"></span>{t('st.known')}</li>
+        </ul>
+      </div>
+      <p class="hint touch-hint">{t('read.hint')}</p>
+      {canEdit(user, text) && <a class="btn secondary block" href={`/texts/edit?id=${text.id}`}><Icon name="edit" /> {t('read.edit')}</a>}
+    </div>
+  </dialog>
 
   <div id="pick" hidden role="status">
     <span>{t('read.pickEnd')}</span>
@@ -181,155 +242,6 @@ const config = {
   <p class="side-empty hint">{t('read.sideHint')}</p>
 </App>
 
-<style is:global>
-  #progress { position: fixed; left: 0; top: 0; height: 3px; width: 0; background: var(--accent); z-index: 40; }
-
-  .legend { list-style: none; display: flex; flex-wrap: wrap; gap: 0.35rem 1rem; padding: 0; margin: 0.25rem 0 1.25rem; font-size: 0.8125rem; color: var(--ink-mute); }
-  .legend li { display: inline-flex; align-items: center; gap: 0.4rem; }
-  .ttl { display: flex; align-items: center; gap: 0.875rem; margin-bottom: 1.125rem; }
-  .ttl .cover { width: 76px; height: 76px; border-radius: var(--r-card); }
-  .ttl h2 { font-size: 1.6875rem; text-wrap: balance; overflow-wrap: anywhere; }
-
-  .sw { width: 18px; height: 12px; border-radius: 3px; display: inline-block; }
-  .sw.ramp { background: linear-gradient(90deg, var(--st1), var(--st2), var(--st3), var(--st4), var(--st5)); }
-  .sw.known { border: 1px solid var(--rule-strong); }
-
-  .tools { display: flex; align-items: flex-start; justify-content: space-between; gap: 0.75rem; }
-  .zoom { display: flex; gap: 0.4rem; flex: none; margin-top: -0.25rem; }
-  .zoom .icon-btn { font: 600 0.9375rem/1 var(--font-display); }
-  .side-empty { display: none; }
-
-  #text {
-    font: 400 calc(var(--read-size, 1.25rem) * var(--zoom, 1))/1.95 var(--font-body);
-    color: var(--ink);
-    /* Taps and long-presses select words; the phone's own text selection would fight that. */
-    -webkit-user-select: none;
-    user-select: none;
-    -webkit-touch-callout: none;
-  }
-  #text p { margin: 0 0 1.1em; }
-  .w, .mw { border-radius: 5px; cursor: pointer; transition: background-color 0.3s; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
-  .w { padding: 0.13em 0.05em; margin: 0 -0.05em; }
-  .mw { padding: 0.13em 0.05em; margin: 0 -0.05em; }
-  .mw .w { padding: 0; margin: 0; }
-  /* The selection is an outline, so a word keeps its level colour while its panel is open. */
-  .w.sel, .mw.sel, .w.start { outline: 2px solid var(--ink); }
-  .mw.sel .w.sel { outline: 0; }
-  .w.start { outline-style: dashed; }
-  .end { text-align: center; margin-top: 1.25rem; }
-
-  #player {
-    position: fixed; left: var(--rail); right: 0; z-index: 25;
-    bottom: calc(var(--tabs-h) + var(--safe-b));
-    display: flex; align-items: center; justify-content: center; gap: 0.6rem;
-    padding: 0.5rem 1rem; background: var(--surface); border-top: 1px solid var(--rule);
-  }
-  #player .icon-btn { font: 600 1.125rem/1 var(--font-display); }
-  #player [aria-pressed='true']#mode { background: var(--accent); color: var(--paper); }
-  #player .on, #player.playing .off { display: none; }
-  #player.playing .on { display: inline; }
-  #no-voice { position: absolute; inset: auto 0 100% 0; margin: 0 auto 0.5rem; width: fit-content; max-width: min(26rem, calc(100% - 2rem)); padding: 0.75rem 1rem; border-radius: var(--r-card); background: var(--ink); color: var(--paper); font-size: 0.9375rem; line-height: 1.45; }
-  #line { min-width: 3.5rem; text-align: center; }
-  main:has(#player) { padding-bottom: calc(var(--tabs-h) + var(--safe-b) + 6rem); }
-  #text p.current, #text .s.current { background: var(--paper-warm); border-radius: var(--r); }
-  #text.one p:not(.has-current) { display: none; }
-  #text.one .s { display: none; }
-  #text.one .s.current, #text.one p.current .s { display: inline; }
-  #text.one p.current, #text.one .s.current { background: none; }
-  #line-box { text-align: center; }
-  #line-box[hidden] { display: none; }
-  #line-tr { font-size: 1.25rem; color: var(--ink-soft); }
-
-  .finish { margin-top: 2rem; padding: 1.25rem; display: grid; gap: 0.75rem; text-align: center; }
-  #finish-actions { display: grid; gap: 0.5rem; }
-  #finish-actions[hidden], #finished-label[hidden], #unfinish[hidden] { display: none; }
-  #finished-label { margin: 0; color: var(--accent); font: 600 1.125rem/1.3 var(--font-display); display: inline-flex; align-items: center; justify-content: center; gap: 0.4rem; }
-  #unfinish { justify-self: center; }
-
-  #pick {
-    position: fixed; left: var(--rail); right: 0; z-index: 30;
-    bottom: calc(var(--tabs-h) + var(--safe-b));
-    display: flex; align-items: center; justify-content: space-between; gap: 1rem;
-    padding: 0.5rem 1rem;
-    background: var(--ink); color: var(--paper);
-    font: 500 1rem/1.3 var(--font-display);
-  }
-  #pick[hidden] { display: none; }
-  #pick .btn { color: var(--paper); border-color: color-mix(in srgb, var(--paper) 40%, transparent); min-height: 2.75rem; padding: 0.5rem 1rem; }
-
-  /* A dock, not a modal: the text above stays tappable, so the next word can be tapped directly. */
-  #sheet { position: fixed; left: var(--rail); right: 0; bottom: 0; z-index: 50; pointer-events: none; }
-  #sheet[hidden] { display: none; }
-  .panel {
-    pointer-events: auto;
-    max-width: 42rem; margin: 0 auto;
-    max-height: 56vh; overflow-y: auto; overscroll-behavior: contain;
-    padding: 0.5rem 1.25rem calc(1.5rem + env(safe-area-inset-bottom, 0px));
-  }
-  .close { position: absolute; top: 0.5rem; right: 0.5rem; width: 44px; height: 44px; display: grid; place-items: center; border: 0; background: none; color: var(--ink-mute); cursor: pointer; }
-  .head { display: flex; align-items: center; gap: 0.75rem; padding-right: 2.5rem; }
-  #term { font: 500 1.375rem/1.35 var(--font-body); }
-  .vi { font: 700 2.25rem/1.2 var(--font-display); letter-spacing: -0.02em; margin: 0.75rem 0 0.25rem; word-break: break-word; }
-  .vi.long { font-size: 1.5rem; }
-  .vi.err { font-size: 1.125rem; color: var(--vermillion); font-weight: 500; }
-  .alts { color: var(--ink-soft); font-size: 1.0625rem; margin: 0 0 1rem; }
-  .alts:empty { display: none; }
-
-  #status-box { margin: 0.25rem 0 1rem; }
-  #status-box[hidden] { display: none; }
-  .status { display: grid; grid-template-columns: repeat(5, 1fr) 2.2fr; gap: 5px; }
-  .status button { min-height: 3rem; border: 0; border-radius: var(--r); transition: transform 0.12s; font: 600 1rem/1 var(--font-display); color: var(--ink); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 0.3rem; }
-  .status button:active { transform: scale(0.94); }
-  .status button.known { background: var(--paper-warm); font-size: 0.9375rem; }
-  .status button[aria-pressed='true'] { box-shadow: inset 0 0 0 2.5px var(--ink); }
-  .status-sub { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; margin-top: 0.35rem; }
-  .status-sub .hint { font-size: 0.8125rem; }
-  .link { border: 0; background: none; color: var(--indigo); font: 500 0.9375rem/1 var(--font-body); min-height: 44px; padding: 0.6rem 0.4rem; cursor: pointer; text-decoration: underline; }
-  .link[aria-pressed='true'] { color: var(--ink); font-weight: 700; text-decoration: none; }
-
-  #parent-box { margin: 0 0 1rem; }
-  #parent-box[hidden], #parent-linked[hidden], #parent-pick[hidden], #parent-form[hidden] { display: none; }
-  .parent-linked, .parent-pick { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.6rem; margin: 0; }
-  .parent-linked .eyebrow, .parent-pick .eyebrow { width: 100%; }
-  #parent-text { font-size: 1.0625rem; }
-  #parent-text b { font-weight: 600; }
-  #parent-chips { display: contents; }
-  .chip { min-height: 2.75rem; padding: 0.35rem 0.9375rem; border: 0; border-radius: 22px; background: var(--paper-warm); font: 500 0.9375rem/1 var(--font-body); color: var(--ink); cursor: pointer; }
-  #parent-form { display: flex; gap: 0.5rem; width: 100%; }
-  #parent-input { flex: 1; min-width: 0; font: 400 1rem/1.4 var(--font-body); padding: 0.5rem 0.75rem; border: 1px solid var(--rule-strong); border-radius: var(--r); background: var(--surface); color: var(--ink); }
-
-  #ex { margin-top: 1.25rem; padding-top: 1rem; border-top: 1px solid var(--rule); }
-  #ex .eyebrow { margin-bottom: 0.75rem; }
-  .exi { display: flex; gap: 0.75rem; margin-bottom: 1rem; align-items: flex-start; }
-  .src { font-size: 1.125rem; }
-  .src b { color: var(--indigo); }
-  .tr { color: var(--ink-mute); }
-  .tw { border-radius: 3px; }
-  .tw.now { background: var(--saffron); color: var(--on-saffron); }
-  #text .w.now { background: var(--saffron); color: var(--on-saffron); }
-  .resizer { display: none; }
-
-  /* Computer: text fills the left, the translation is a resizable panel on the right (like Lute). */
-  @media (min-width: 60rem) and (pointer: fine) {
-    /* Size buttons stay reachable however big the text gets. */
-    .tools { position: sticky; top: var(--top-h, 4.5rem); z-index: 5; background: var(--paper); margin: -1.5rem 0 0; padding: 1.25rem 0 0.25rem; }
-    .top:has(~ main #text) { border-bottom: 1px solid var(--rule); }
-    main:has(#text) { max-width: none; margin: 0; padding: 1.5rem calc(var(--side, 26rem) + 2.5rem) 2rem 2.5rem; }
-    #sheet, .side-empty {
-      position: fixed; right: 0; left: auto; width: var(--side, 26rem);
-      top: var(--top-h, 4.5rem); bottom: calc(var(--tabs-h) + var(--safe-b));
-      border-left: 1px solid var(--rule);
-    }
-    #sheet[hidden] ~ .side-empty { display: block; margin: 0; padding: 2rem 1.75rem; }
-    .panel { max-width: none; max-height: none; height: 100%; margin: 0; border-radius: 0; box-shadow: none; padding: 1.25rem 1.75rem 2rem; animation: none; }
-    .grip { display: none; }
-    .resizer { display: block; position: absolute; left: -5px; top: 0; bottom: 0; width: 10px; cursor: col-resize; pointer-events: auto; z-index: 1; }
-    .resizer::after { content: ''; position: absolute; left: 3px; top: 50%; width: 4px; height: 3rem; margin-top: -1.5rem; border-radius: 2px; background: var(--rule-strong); }
-    .resizer:hover::after, .resizer.drag::after { background: var(--accent); }
-    #pick, #player { right: var(--side, 26rem); }
-  }
-</style>
-
 <script>
-  import '../../scripts/reader.ts'; // brings the player
+  import '../../scripts/reader.ts'; // brings the player, the pages and the Aa sheet
 </script>

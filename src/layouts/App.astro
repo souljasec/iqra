@@ -12,10 +12,12 @@ interface Props {
   tabs?: boolean;
   back?: string;
   mountains?: boolean;
+  bare?: boolean; // only the page itself: no top bar, no tabs (the reader)
   heading?: boolean; // show the page title under the logo (main screens)
 }
-const { title, tabs = true, back, mountains = false, heading = true } = Astro.props;
+const { title, tabs: wantTabs = true, back, mountains = false, bare = false, heading = true } = Astro.props;
 const { user, lang, t } = Astro.locals;
+const tabs = wantTabs && !bare;
 const size = { small: '1.0625rem', medium: '1.25rem', large: '1.5rem' }[user?.text_size ?? 'medium'];
 const path = Astro.url.pathname;
 const from = cameFrom(Astro.request.headers.get('referer'), Astro.url.origin);
@@ -53,7 +55,8 @@ const tab = (href: string) =>
   </head>
   <body>
     {mountains && <Decor />}
-    <header class="top">
+    {bare && <slot />}
+    {!bare && <header class="top">
       {
         back ? (
           <>
@@ -65,11 +68,11 @@ const tab = (href: string) =>
         )
       }
       <slot name="action" />
-    </header>
-    <main class:list={{ 'with-tabs': tabs && user }}>
+    </header>}
+    {!bare && <main class:list={{ 'with-tabs': tabs && user }}>
       {!back && heading && <h1 class="page-title">{title}</h1>}
       <slot />
-    </main>
+    </main>}
     {
       tabs && user && (
         <nav class="tabs" aria-label={t('nav')}>

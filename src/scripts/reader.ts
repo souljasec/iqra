@@ -4,9 +4,11 @@
 // the last; statuses in lib/terms.ts, words without a status are new.
 // Text from outside sources is only ever set via textContent.
 
-import { isPlaying, pause } from './player.ts';
+import { isPlaying, note, pause } from './player.ts';
 import { speak } from './voice.ts';
-import { brand } from '../brand/brand';
+import { calm, computer as side, paged } from './pages.ts';
+import { recall, remember } from './store.ts';
+import './look.ts';
 import type { Learn } from '../lib/languages.ts';
 import { keyOf } from '../lib/tokenize.ts';
 import { baseForms } from '../lib/lemma.ts';
@@ -354,22 +356,27 @@ function openSheet(a: HTMLElement, b: HTMLElement = a) {
 // hidden behind the sheet is scrolled into view.
 
 const panel = document.querySelector<HTMLElement>('#sheet .panel')!;
-// Computer: the sheet is a side panel instead of a bottom dock (CSS media query in read/[id]).
-const side = matchMedia('(min-width: 60rem) and (pointer: fine)');
-const calm = matchMedia('(prefers-reduced-motion: reduce)');
 const dockHeight = () => ($('sheet').hidden || side.matches ? 0 : panel.offsetHeight);
 new ResizeObserver(() => {
-  document.body.style.paddingBottom = dockHeight() ? dockHeight() + 'px' : '';
+  document.body.style.paddingBottom = dockHeight() && !paged() ? dockHeight() + 'px' : '';
 }).observe(panel);
 
 function keepVisible(a: HTMLElement, b: HTMLElement) {
   const top = a.getBoundingClientRect().top;
   const bottom = b.getBoundingClientRect().bottom;
-  const header = document.querySelector('.top')?.getBoundingClientRect().bottom ?? 0;
+  const header = document.querySelector('.rbar')?.getBoundingClientRect().bottom ?? 0;
   // Examples load a moment later and grow the sheet, so keep clear of its full height (56vh).
   const limit = innerHeight - (side.matches ? 0 : Math.max(dockHeight(), innerHeight * 0.56)) - 16;
   const by = scrollFor(top, bottom, header, limit);
-  if (by) scrollBy({ top: by, behavior: calm.matches ? 'auto' : 'smooth' });
+  if (paged()) lift(by);
+  else if (by) scrollBy({ top: by, behavior: calm.matches ? 'auto' : 'smooth' });
+}
+
+// A page cannot scroll up and down: it is moved up behind the top bar while the panel is open.
+let lifted = 0;
+function lift(by: number) {
+  lifted = by ? Math.max(0, lifted + by) : lifted;
+  $('flow').style.transform = lifted ? `translateY(${-lifted}px)` : '';
 }
 
 /** A tap inside a saved phrase opens the whole phrase, as in Lute. */
@@ -384,6 +391,8 @@ function openAt(w: HTMLElement) {
 function close() {
   $('sheet').hidden = true;
   document.body.style.paddingBottom = '';
+  lifted = 0;
+  lift(0);
   if (!isPlaying()) window.speechSynthesis?.cancel();
   clearMarks();
 }
@@ -392,13 +401,14 @@ function close() {
 //
 // Touch:
 //   tap                      one word (handled on click, below)
-//   sweep sideways           select the words under the finger; lift to translate + speak
-//   hold, then move          same, in any direction (for multi-line selections)
+//   hold, then move          select the words under the finger; lift to translate + speak
 //   hold, lift, tap another  Lute's two-step phrase selection
+//   sweep sideways           turns the page (or the line in sentence mode); where the text
+//                            scrolls, it selects words without holding first
 //   move up/down first       ordinary scrolling
 // Mouse: drag across words.
 
-const LONG_PRESS_MS = 500; // same as Lute's lute.js
+const LONG_PRESS_MS = 350;
 const MOVE_PX = 8; // movement that turns a press into a sweep or a scroll
 let start: HTMLElement | null = null; // first word of a two-step phrase pick
 let timer = 0;
@@ -440,6 +450,7 @@ text.addEventListener(
     sweep = null;
     timer = window.setTimeout(() => {
       held = true;
+      text.classList.add('holding'); // sentence mode must not take it for a swipe
       skipClick = true;
       navigator.vibrate?.(15);
       setStart(el);
@@ -456,11 +467,12 @@ text.addEventListener(
     const p = e.touches[0];
     const dx = p.clientX - touch.x;
     const dy = p.clientY - touch.y;
+    if (held) e.preventDefault(); // at once, or the phone starts turning the page
     if (!sweep) {
       if (Math.hypot(dx, dy) < MOVE_PX) return;
       clearTimeout(timer);
-      // Up/down first is a scroll; sideways first, or moving after a hold, is a selection.
-      if (!held && Math.abs(dy) > Math.abs(dx)) {
+      // Moving after a hold is a selection; so is sideways first, unless sideways turns the page.
+      if (!held && (Math.abs(dy) > Math.abs(dx) || swipes())) {
         touch = null;
         return;
       }
@@ -477,8 +489,12 @@ text.addEventListener(
   { passive: false },
 );
 
+/** Whether a sideways swipe moves through the text here. */
+const swipes = () => paged() || $('reader').classList.contains('one');
+
 text.addEventListener('touchend', (e) => {
   clearTimeout(timer);
+  text.classList.remove('holding');
   if (sweep) {
     // touchend counts as a user gesture, so speech is allowed to start here (iOS too).
     e.preventDefault(); // no click after a sweep
@@ -491,6 +507,7 @@ text.addEventListener('touchend', (e) => {
 
 text.addEventListener('touchcancel', () => {
   clearTimeout(timer);
+  text.classList.remove('holding');
   if (sweep) clearMarks();
   touch = null;
   sweep = null;
@@ -553,6 +570,16 @@ $('player').addEventListener('translate-line', async (e) => {
   box.textContent = j?.vi ?? config.i18n.failed;
 });
 
+// Phrases are selected differently since the text has pages: say so once on each phone.
+if (paged() && !recall('hinted')) {
+  note($('note').dataset.hint!);
+  const seen = () => {
+    note('');
+    remember('hinted', 1);
+  };
+  addEventListener('pointerdown', seen, { once: true });
+}
+
 // ---- finishing ------------------------------------------------------------
 
 async function post(url: string, body: unknown) {
@@ -575,74 +602,18 @@ $('unfinish').addEventListener('click', async () => {
   if ((await post('/api/progress', { text_id: config.textId, finished: false })).ok) showFinished(false);
 });
 
-// ---- reading progress bar and remembered position -------------------------
-// The scroll position is kept per text on this device, so reopening a text (e.g. from the
-// library's "continue" card) continues where the student stopped.
-
-const bar = $('progress');
-const POS_KEY = `${brand.storagePrefix}.pos.${config.textId}`;
-const maxScroll = () => document.documentElement.scrollHeight - innerHeight;
-let saveTimer = 0;
-const savePosition = () => {
-  try {
-    const max = maxScroll();
-    localStorage.setItem(POS_KEY, String(max > 0 ? scrollY / max : 0));
-  } catch {}
-};
-const onScroll = () => {
-  const max = maxScroll();
-  bar.style.width = (max > 0 ? Math.min(100, (scrollY / max) * 100) : 100) + '%';
-  clearTimeout(saveTimer);
-  saveTimer = window.setTimeout(savePosition, 400);
-};
-addEventListener('scroll', onScroll, { passive: true });
-addEventListener('pagehide', savePosition);
-try {
-  const ratio = Number(localStorage.getItem(POS_KEY));
-  if (ratio > 0) scrollTo(0, ratio * maxScroll());
-} catch {}
-savePosition();
-onScroll();
-
-// ---- text size and side panel width (this device) -------------------------
+// ---- side panel width on computers (this device) ---------------------------
 
 const root = document.documentElement;
-const pref = (key: string, fallback: number) => {
-  try {
-    return Number(localStorage.getItem(key)) || fallback;
-  } catch {
-    return fallback;
-  }
-};
-const store = (key: string, v: number) => {
-  try {
-    localStorage.setItem(key, String(v));
-  } catch {}
-};
-
-let zoom = pref(`${brand.storagePrefix}.zoom`, 1);
-const setZoom = (z: number) => {
-  zoom = Math.min(2, Math.max(0.8, Math.round(z * 10) / 10));
-  root.style.setProperty('--zoom', String(zoom));
-  store(`${brand.storagePrefix}.zoom`, zoom);
-};
-setZoom(zoom);
-$('zoom-out').addEventListener('click', () => setZoom(zoom - 0.1));
-$('zoom-in').addEventListener('click', () => setZoom(zoom + 0.1));
-
+const savedSide = () => Number(recall('side')) || 416;
 const setSide = (px: number) => {
   // Panel 300px..60% of the window, and the text always keeps at least ~480px beside the side bar.
   const w = Math.round(Math.max(300, Math.min(px, innerWidth * 0.6, innerWidth - 650)));
   root.style.setProperty('--side', w + 'px');
   return w;
 };
-setSide(pref(`${brand.storagePrefix}.side`, 416));
-const measureTop = () => root.style.setProperty('--top-h', (document.querySelector('.top')?.getBoundingClientRect().height ?? 72) + 'px');
-measureTop();
-addEventListener('resize', () => {
-  measureTop();
-  setSide(pref(`${brand.storagePrefix}.side`, 416));
-});
+setSide(savedSide());
+addEventListener('resize', () => setSide(savedSide()));
 
 const resizer = document.querySelector<HTMLElement>('.resizer')!;
 resizer.addEventListener('pointerdown', (e) => {
@@ -651,7 +622,7 @@ resizer.addEventListener('pointerdown', (e) => {
   resizer.classList.add('drag');
   const move = (ev: PointerEvent) => setSide(innerWidth - ev.clientX);
   const up = (ev: PointerEvent) => {
-    store(`${brand.storagePrefix}.side`, setSide(innerWidth - ev.clientX));
+    remember('side', setSide(innerWidth - ev.clientX));
     resizer.classList.remove('drag');
     resizer.removeEventListener('pointermove', move);
     resizer.removeEventListener('pointerup', up);

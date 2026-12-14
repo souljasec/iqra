@@ -14,6 +14,8 @@ export type Prefs = Study & { ui_lang: Lang; text_size: Size; speech_rate: numbe
 
 const oneOf = <T>(list: readonly T[], v: unknown): v is T => list.includes(v as T);
 
+export const isTheme = (v: unknown): v is Theme => oneOf(THEMES, v);
+
 /**
  * The two study languages from a form, or null when one is unknown. Fields the form doesn't have
  * stay as they are. The same language twice: meanings switch to another one.

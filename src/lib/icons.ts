@@ -23,6 +23,10 @@ export const ICONS = {
   phone: '<rect x="7" y="3" width="10" height="18" rx="2"/><path d="M11 18h2"/>',
   info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8v.01"/>',
   shield: '<path d="M12 3l7.5 3v5.5c0 4.5-3 7.7-7.5 9.5-4.5-1.8-7.5-5-7.5-9.5V6z"/>',
+  exit: '<path d="M10.5 5H17a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-6.5M14.5 12H4M7.5 8.5 4 12l3.5 3.5"/>',
+  line: '<path d="M4 5.5h16M4 18.5h16" opacity=".4"/><path d="M4 12h16" stroke-width="3"/>',
+  playFill: '<path d="M8 5.5v13l10.5-6.5z" fill="currentColor"/>',
+  pauseFill: '<path d="M8.5 6v12M15.5 6v12" stroke-width="4"/>',
   logout: '<path d="M10 4H5v16h5M15 8l4 4-4 4M19 12H9.5"/>',
 } as const;
 

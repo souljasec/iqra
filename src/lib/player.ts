@@ -27,6 +27,12 @@ export const lineStep = (cues: number[], at: number, time: number, one: boolean)
 export const resumeAt = (cues: number[], i: number, time: number): number =>
   lineAt(cues, time) === i && time < lineEnd(cues, i) - 0.1 ? time : (cues[i] ?? 0);
 
+/** How far a recording is: through the whole of it, and through the line being heard (both 0 to 1). */
+export function heard(cues: number[], at: number, time: number, duration: number): { whole: number; line: number } {
+  const part = (a: number, b: number) => (b > a ? Math.min(1, Math.max(0, (time - a) / (b - a))) : 0);
+  return { whole: part(0, duration), line: part(cues[at] ?? 0, Math.min(lineEnd(cues, at), duration)) };
+}
+
 /** The line that playing starts with: the first one again once the whole text has been heard. */
 export const playFrom = (at: number, heardAll: boolean, one: boolean) => (heardAll && !one ? 0 : at);
 

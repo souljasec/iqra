@@ -1,6 +1,6 @@
 // The two things that can read a text aloud, behind one set of controls: the device's own voice and
 // a recording. Neither knows the page; they report lines and words by number to scripts/player.ts.
-import { lineStep, resumeAt, toQueue } from '../lib/player.ts';
+import { heard, lineAt, lineStep, resumeAt, toQueue } from '../lib/player.ts';
 import type { Learn } from '../lib/languages.ts';
 import { utterance } from './voice.ts';
 
@@ -11,12 +11,16 @@ export type Sound = {
   /** Line `i` is chosen but not played yet. */
   choose(i: number): void;
   setSpeed(speed: number): void;
+  /** Goes to a part (0 to 1) of the whole recording. The device voice cannot. */
+  seek?(part: number): void;
 };
 
 export type Reports = {
   line(i: number): void;
   /** The character of the line being spoken (voices that report words only). */
   word(char: number): void;
+  /** Recordings only: how far through the whole, and through the current line (0 to 1). */
+  progress(whole: number, line: number): void;
   /** Silence: paused from outside, or failed. */
   stopped(): void;
   /** Played to the end of the text, or of the one line asked for. */
@@ -116,7 +120,7 @@ export class Recording implements Sound {
   constructor(src: string, cues: number[], tell: Reports) {
     this.cues = cues;
     this.tell = tell;
-    this.audio.preload = 'none'; // the file is fetched below, once
+    this.audio.preload = 'metadata'; // its length; the file itself is fetched below, once
     this.audio.src = src;
     this.load(src);
     this.audio.addEventListener('playing', () => this.frame());
@@ -149,6 +153,13 @@ export class Recording implements Sound {
     this.audio.playbackRate = speed;
   }
 
+  seek(part: number) {
+    if (!this.audio.duration) return;
+    this.audio.currentTime = part * this.audio.duration;
+    this.at = lineAt(this.cues, this.audio.currentTime);
+    this.tell.line(this.at);
+  }
+
   /** The whole file, kept by the browser: moving around in it then never waits for the network. */
   private async load(src: string) {
     const r = await fetch(src).catch(() => null);
@@ -166,6 +177,7 @@ export class Recording implements Sound {
 
   private check() {
     if (this.audio.paused || this.audio.seeking) return;
+    this.report();
     const line = lineStep(this.cues, this.at, this.audio.currentTime, this.one);
     if (line === null) {
       this.audio.pause();
@@ -174,6 +186,11 @@ export class Recording implements Sound {
       this.at = line;
       this.tell.line(line);
     }
+  }
+
+  private report() {
+    const { whole, line } = heard(this.cues, this.at, this.audio.currentTime, this.audio.duration);
+    this.tell.progress(whole, line);
   }
 
   /** Also a phone call, unplugged headphones or another app. Already playing again, or at the end: not this. */

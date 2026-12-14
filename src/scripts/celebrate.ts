@@ -96,6 +96,7 @@ export function celebrate(title: string, xp?: Xp, extra?: string): Promise<void>
 /** After any XP-earning action: a toast for the XP, and a celebration if the daily goal was just crossed. */
 export async function xpFeedback(xp: Xp | undefined) {
   if (!xp || xp.gained <= 0) return;
+  document.dispatchEvent(new CustomEvent('xp', { detail: xp })); // the reader's ring
   const t = document.createElement('div');
   t.className = 'xp-toast';
   t.textContent = `+${xp.gained} XP`;
