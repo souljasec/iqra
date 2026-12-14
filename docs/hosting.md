@@ -69,7 +69,7 @@ Migration rules: **only add** (new tables, new columns with defaults); never dro
 
 ## Sign in with Google (optional)
 
-Once both secrets below are set, Google is the **only** way in: no password login, sign-up or reset. A student's first sign-in creates the account (if sign-ups are open) and they join a class in Settings. Students with existing accounts need the same address as their Google account. No domain or email service is needed.
+Once both secrets below are set, Google is the **only** way in: no password login, sign-up or reset. A student's first sign-in creates the account (if sign-ups are open) and asks for their languages and daily goal (`/welcome`); they join a class in Settings. Students with existing accounts need the same address as their Google account. No domain or email service is needed.
 
 Without the secrets the app uses email and password. Keep it that way for a class on local Wi-Fi: Google does not accept addresses like `http://192.168.1.20:8787`.
 

@@ -550,6 +550,9 @@ test('screen transitions: deeper slides forward, shallower back, tabs fade', () 
   assert.equal(navKind('/admin/', '/admin/classes/3'), 'fwd');
   assert.equal(navKind('/admin/students/7', '/admin/students'), 'back');
   assert.equal(navKind('/login', '/signup'), 'fade');
+  assert.equal(navKind('/welcome', '/welcome/learning'), 'fwd');
+  assert.equal(navKind('/welcome/goal', '/welcome/meaning'), 'back');
+  assert.equal(navKind('/welcome/goal', '/'), 'fwd');
 });
 
 test('the page the user came from: this site only', () => {
@@ -631,4 +634,46 @@ test('player: parts of a recording', () => {
 test('stored recordings cannot be asked for directly', () => {
   for (const p of ['/recordings/en/01.mp3', '/%72ecordings/a.mp3', '//Recordings/a.mp3', '/%']) assert.ok(isStoredRecording(p), p);
   for (const p of ['/audio/en/01.mp3', '/', '/read/3']) assert.ok(!isStoredRecording(p), p);
+});
+
+import { STEPS, answer, mustSetUp, offered, place, stepAt } from '../src/lib/welcome.ts';
+import { FLAGS } from '../src/lib/flags.ts';
+
+test('first-time setup: the steps and the way through them', () => {
+  assert.deepEqual([undefined, 'learning', 'meaning', 'goal', 'app', 'xx'].map(stepAt), ['app', 'learning', 'meaning', 'goal', null, null]);
+  assert.deepEqual(place('app'), { n: 1, back: undefined, next: '/welcome/learning' });
+  assert.deepEqual(place('learning'), { n: 2, back: '/welcome', next: '/welcome/meaning' });
+  assert.deepEqual(place('goal'), { n: STEPS.length, back: '/welcome/meaning', next: '/' });
+});
+
+test('first-time setup: languages on offer, the likely meanings first', () => {
+  assert.deepEqual(offered('app', { learning: 'en', meaning: '' }), Object.keys(LANGS));
+  assert.deepEqual(offered('learning', { learning: 'en', meaning: '' }), LEARN);
+  assert.deepEqual(offered('goal', { learning: 'en', meaning: '' }), []);
+  const meanings = offered('meaning', { learning: 'es', meaning: 'ru' });
+  assert.equal(meanings[0], 'ru');
+  assert.deepEqual([...meanings].sort(), LEARN.filter((l) => l !== 'es').sort());
+});
+
+test('first-time setup: only offered answers are stored', () => {
+  const user = { ui_lang: 'en', learning: 'en', meaning: 'vi' } as const;
+  assert.deepEqual(answer('app', 'id', user), { ui_lang: 'id' });
+  assert.deepEqual(answer('learning', 'es', user), { learning: 'es', meaning: 'en' }, 'meanings follow the app');
+  assert.deepEqual(answer('learning', 'en', user), { learning: 'en', meaning: '' });
+  assert.deepEqual(answer('meaning', 'ru', user), { meaning: 'ru' });
+  assert.deepEqual(answer('goal', '30', user), { daily_goal: 30, welcomed: 1 });
+  for (const [step, bad] of [['app', 'es'], ['learning', 'toString'], ['learning', null], ['meaning', 'en'], ['meaning', 'xx'], ['goal', '25'], ['goal', null]] as const)
+    assert.equal(answer(step, bad, user), null, `${step}=${bad} refused`);
+});
+
+test('first-time setup: every page leads to it until it is done', () => {
+  const fresh = { welcomed: 0 };
+  for (const path of ['/', '/words', '/read/5', '/account', '/admin', '/login', '/welcomes']) assert.equal(mustSetUp(fresh, path), true, path);
+  for (const path of ['/welcome', '/welcome/goal', '/api/words', '/audio/a.mp3', '/logout', '/privacy', '/about']) assert.equal(mustSetUp(fresh, path), false, path);
+  assert.equal(mustSetUp({ welcomed: 1 }, '/'), false);
+  assert.equal(mustSetUp(null, '/'), false);
+});
+
+test('flags: one for every language', () => {
+  assert.equal(new Set(LEARN.map((l) => FLAGS[l])).size, LEARN.length);
 });

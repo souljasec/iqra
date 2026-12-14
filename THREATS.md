@@ -23,7 +23,7 @@ Last reviewed: 2026-10-24. Scope: the app Worker, its D1 database, and the brows
 
 ## Entry points
 
-Pages (`/login`, `/signup`, `/lang`, `/`, `/read/:id`, `/texts/edit`, `/words`, `/review`, `/leaderboard`, `/account`, `/admin/*`), JSON APIs (`/api/translate`, `/api/words`, `/api/review`, `/api/progress`), the session cookie, outbound calls (Google, MyMemory, Tatoeba from the phone), and the deploy token on the developer's Mac.
+Pages (`/login`, `/signup`, `/welcome`, `/lang`, `/`, `/read/:id`, `/texts/edit`, `/words`, `/review`, `/leaderboard`, `/account`, `/admin/*`), JSON APIs (`/api/translate`, `/api/words`, `/api/review`, `/api/progress`), the session cookie, outbound calls (Google, MyMemory, Tatoeba from the phone), and the deploy token on the developer's Mac.
 
 ## Threats and controls
 

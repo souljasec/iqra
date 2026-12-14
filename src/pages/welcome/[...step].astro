@@ -1,0 +1,103 @@
+---
+// First-time setup: every choice is a button that saves itself and leads to the next question.
+import App from '../../layouts/App.astro';
+import Flag from '../../components/Flag.astro';
+import Icon from '../../components/Icon.astro';
+import { saveSetup } from '../../lib/accounts.ts';
+import { language } from '../../lib/languages.ts';
+import { GOALS } from '../../lib/prefs.ts';
+import { STEPS, answer, offered, place, stepAt } from '../../lib/welcome.ts';
+
+const user = Astro.locals.user!;
+const { t, lang } = Astro.locals;
+const step = stepAt(Astro.params.step);
+if (!step) return Astro.redirect('/welcome');
+if (user.welcomed) return Astro.redirect('/');
+
+const { n, back, next } = place(step);
+const change = Astro.request.method === 'POST' ? answer(step, (await Astro.request.formData()).get('choice'), user) : null;
+if (change) {
+  await saveSetup(Astro.cookies, user.id, change);
+  return Astro.redirect(next);
+}
+
+const first = step === 'app';
+const count = t('welcome.step', { n: String(n), all: String(STEPS.length) });
+const languages = offered(step, user);
+// Already likely: the language this page is in, and meanings in the language of the app.
+const likely = { app: lang, meaning: languages[0], learning: '', goal: '' }[step];
+/** The name in the app's language, unless it is the same word. */
+const alsoCalled = (own: string, here: string) => (first || own.toLowerCase() === here.toLowerCase() ? '' : here);
+---
+
+<App title={first ? t('welcome.title') : count} tabs={false} back={back} heading={false} mountains>
+  <div class="window">
+    <div class="bar" role="img" aria-label={count}>{STEPS.map((_, i) => <i class:list={{ done: i < n }} />)}</div>
+    {first && (
+      <div class="hello">
+        <img src="/brand/symbol.svg" alt="" width="72" height="72" />
+        <h1>{t('welcome.hello', { name: user.name })}</h1>
+        <p class="muted">{t('signup.intro')}</p>
+      </div>
+    )}
+    <h2 id="question">{t(`welcome.${step}`)}</h2>
+    <form method="post" class="choices" role="group" aria-labelledby="question">
+      {languages.map((l) => {
+        const { name } = language(l);
+        const here = alsoCalled(name, t(`lang.${l}`));
+        return (
+          <button name="choice" value={l} class:list={['card', { likely: l === likely }]}>
+            <Flag code={l} width={42} />
+            <span class="names"><b lang={l}>{name}</b>{here && <small>{here}</small>}</span>
+            {l === likely && <Icon name="check" size={20} />}
+          </button>
+        );
+      })}
+      {step === 'goal' && GOALS.map((g, i) => (
+        <button name="choice" value={g} class="card">
+          <span class="flames" aria-hidden="true">{GOALS.slice(0, i + 1).map(() => <Icon name="flame" size={22} />)}</span>
+          <span class="names"><b>{t(`goal.${g}`)}</b></span>
+          <span class="xp">{g} XP</span>
+        </button>
+      ))}
+    </form>
+    <p class="hint">{step === 'goal' && t('welcome.goalHint')} {t('welcome.later')}</p>
+  </div>
+</App>
+
+<style>
+  .window { max-width: 34rem; margin: 0 auto; }
+  @media (min-width: 48rem) {
+    .window { margin-top: 1.5rem; padding: 2rem; background: var(--surface); border: 1px solid var(--rule); border-radius: var(--r-sheet); box-shadow: 0 12px 40px rgb(0 0 0 / 0.08); }
+  }
+  .bar { display: flex; gap: 0.375rem; margin-bottom: 1.75rem; }
+  .bar i { flex: 1; height: 6px; border-radius: 3px; background: var(--paper-dim); }
+  .bar .done { background: var(--accent); }
+
+  .hello { margin-bottom: 1.75rem; text-align: center; }
+  .hello img { display: block; margin: 0 auto 1rem; }
+  .hello h1 { font-size: 1.75rem; letter-spacing: -0.03em; overflow-wrap: anywhere; }
+  .hello p { margin: 0.5rem 0 0; text-wrap: balance; }
+  h2 { margin-bottom: 1rem; font-size: 1.25rem; text-align: center; text-wrap: balance; }
+
+  .choices { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.625rem; }
+  .choices:has(> :last-child:nth-child(-n + 4)) { grid-template-columns: 1fr; } /* a short list */
+  button { display: flex; align-items: center; gap: 0.75rem; min-width: 0; min-height: 4rem; padding: 0.625rem 0.875rem; color: var(--ink); font: 400 1rem/1.25 var(--font-body); text-align: start; cursor: pointer; transition: transform 0.12s, border-color 0.15s, background-color 0.15s; }
+  button:active { transform: scale(0.98); background: var(--paper-warm); }
+  .likely { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+  .likely > :global(svg:last-child) { flex: none; color: var(--accent); }
+  @media (hover: hover) { button:hover { border-color: var(--accent); background: var(--paper-warm); } }
+  .names { flex: 1; min-width: 0; display: grid; gap: 0.125rem; }
+  .names b { font-weight: 600; }
+  .names small { font-size: 0.8125rem; color: var(--ink-mute); }
+  .names small::first-letter { text-transform: uppercase; }
+  .flames { flex: none; display: flex; width: 5.5rem; color: var(--streak); }
+  .flames > :global(svg + svg) { margin-inline-start: -0.125rem; }
+  .xp { color: var(--ink-mute); }
+  .hint { margin: 1.25rem 0 0; text-align: center; text-wrap: balance; }
+  @media (max-width: 24rem) {
+    button { gap: 0.5rem; padding-inline: 0.625rem; }
+    button :global(.flag) { width: 30px; height: 20px; }
+  }
+  @media (max-width: 22rem) { button { padding-inline: 0.5rem; font-size: 0.875rem; } } /* "Українська" in half of 320px */
+</style>

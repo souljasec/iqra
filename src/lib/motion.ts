@@ -8,8 +8,11 @@ const TABS = ['/', '/words', '/admin', '/account'];
 
 const clean = (path: string) => path.replace(/\/+$/, '') || '/';
 
+/** The first-time setup comes before the tabs, so it only ever moves forward into the library. */
+const SETUP = ['/welcome', '/welcome/learning', '/welcome/meaning', '/welcome/goal'];
+
 /** Steps away from the tabs. "/read/5", "/review" and "/about" are one level below them. */
-const depth = (path: string) => (TABS.includes(path) ? 0 : path.startsWith('/admin/') ? path.split('/').length - 2 : 1);
+const depth = (path: string) => (SETUP.includes(path) ? SETUP.indexOf(path) - SETUP.length : TABS.includes(path) ? 0 : path.startsWith('/admin/') ? path.split('/').length - 2 : 1);
 
 /** Deeper slides forward, shallower slides back, the same level fades. */
 export function navKind(from: string, to: string): Nav {

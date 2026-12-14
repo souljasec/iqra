@@ -4,6 +4,7 @@ import { TOKEN_URL, googleProfile, tokenUrl, type GoogleProfile } from './google
 import { firstStudy } from './prefs.ts';
 import type { AstroCookies } from 'astro';
 import { isLang, type Lang } from './i18n.ts';
+import type { Setup } from './welcome.ts';
 
 export async function registrationOpen(): Promise<boolean> {
   const row = await env.DB.prepare("SELECT value FROM settings WHERE name = 'registration'").first<{ value: string }>();
@@ -47,7 +48,8 @@ export async function googleAccount(p: GoogleProfile, lang: Lang): Promise<numbe
   if (!(await registrationOpen())) return null;
   const study = firstStudy('en', lang);
   // '!' is not a password hash, so no password ever matches it. An admin can set one.
-  await env.DB.prepare('INSERT OR IGNORE INTO users (email, name, password_hash, ui_lang, learning, meaning) VALUES (?, ?, ?, ?, ?, ?)')
+  // welcomed = 0: the first page is the setup, as Google's sign-in asks for no languages.
+  await env.DB.prepare('INSERT OR IGNORE INTO users (email, name, password_hash, ui_lang, learning, meaning, welcomed) VALUES (?, ?, ?, ?, ?, ?, 0)')
     .bind(p.email, p.name, `!${randomToken()}`, lang, study.learning, study.meaning)
     .run();
   return (await byEmail(p.email))!.id;
@@ -59,4 +61,16 @@ export async function keepPickedLang(cookies: AstroCookies, userId: number) {
   if (!cookies.get('picked') || !isLang(lang)) return;
   cookies.delete('picked', { path: '/' });
   await env.DB.prepare('UPDATE users SET ui_lang = ? WHERE id = ?').bind(lang, userId).run();
+}
+
+/** Stores one answer of the first-time setup; what it doesn't name stays as it is. */
+export async function saveSetup(cookies: AstroCookies, userId: number, s: Setup) {
+  // The sign-in page after logging out shows the same language.
+  if (s.ui_lang) cookies.set('lang', s.ui_lang, { path: '/', maxAge: 365 * 86_400, sameSite: 'lax' });
+  await env.DB.prepare(
+    `UPDATE users SET ui_lang = coalesce(?, ui_lang), learning = coalesce(?, learning), meaning = coalesce(?, meaning),
+       daily_goal = coalesce(?, daily_goal), welcomed = coalesce(?, welcomed) WHERE id = ?`,
+  )
+    .bind(s.ui_lang ?? null, s.learning ?? null, s.meaning ?? null, s.daily_goal ?? null, s.welcomed ?? null, userId)
+    .run();
 }

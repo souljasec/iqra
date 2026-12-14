@@ -3,6 +3,7 @@ import { getUser } from './lib/auth.ts';
 import { isLang, translator } from './lib/i18n.ts';
 import { locale } from './brand/locale.ts';
 import { json } from './lib/http.ts';
+import { mustSetUp } from './lib/welcome.ts';
 
 const PUBLIC = ['/login', '/signup', '/privacy', '/about', '/lang', '/auth/google', '/auth/google/callback'];
 
@@ -22,6 +23,7 @@ export const onRequest = defineMiddleware(async (ctx, next) => {
     if (path.startsWith('/api/')) return json({ error: 'auth' }, 401);
     return ctx.redirect('/login');
   }
+  if (mustSetUp(user, path)) return ctx.redirect('/welcome');
   if (path.startsWith('/admin') && user?.role !== 'admin') return ctx.redirect('/');
 
   const res = await next();

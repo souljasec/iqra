@@ -13,6 +13,7 @@ declare global {
     theme: import('./lib/prefs.ts').Theme;
     learning: import('./lib/languages.ts').Learn;
     meaning: import('./lib/prefs.ts').Study['meaning'];
+    welcomed: 0 | 1; // 0 = the first-time setup (/welcome) is not finished
   };
 
   // Bindings from wrangler.jsonc, read via `import { env } from 'cloudflare:workers'`.

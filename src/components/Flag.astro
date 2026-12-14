@@ -1,25 +1,11 @@
 ---
-// Small drawn flags: Windows shows no flag emoji.
-import type { Lang } from '../lib/i18n.ts';
-const { code } = Astro.props as { code: Lang };
+import { FLAGS } from '../lib/flags.ts';
+import type { Learn } from '../lib/languages.ts';
+interface Props { code: Learn; width?: number }
+const { code, width = 24 } = Astro.props;
 ---
 
-<svg class="flag" viewBox="0 0 30 20" width="24" height="16" aria-hidden="true">
-  {code === 'vi' && (
-    <><rect width="30" height="20" fill="#da251d" /><path fill="#ff0" d="M15 4l1.35 4.15h4.36l-3.53 2.56 1.35 4.15L15 12.3l-3.53 2.56 1.35-4.15-3.53-2.56h4.36z" /></>
-  )}
-  {code === 'id' && (
-    <><rect width="30" height="20" fill="#fff" /><rect width="30" height="10" fill="#ce1126" /></>
-  )}
-  {code === 'en' && (
-    <>
-      <rect width="30" height="20" fill="#fff" />
-      <path stroke="#b22234" stroke-width="1.54" d="M0 .77h30M0 3.85h30M0 6.92h30M0 10h30M0 13.08h30M0 16.15h30M0 19.23h30" />
-      <rect width="13" height="10.77" fill="#3c3b6e" />
-      <path stroke="#fff" stroke-width="1.2" stroke-linecap="round" stroke-dasharray="0 3" d="M2 2.2h10M3.5 4.3h8M2 6.4h10M3.5 8.5h8" />
-    </>
-  )}
-</svg>
+<svg class="flag" viewBox="0 0 30 20" width={width} height={(width * 2) / 3} aria-hidden="true" set:html={FLAGS[code]} />
 
 <style>
   .flag { border-radius: 2px; box-shadow: 0 0 0 1px var(--rule-strong); flex: none; }

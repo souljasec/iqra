@@ -41,7 +41,7 @@ describe('Google sign-in', { concurrency: false }, () => {
     google.listen(4999, '127.0.0.1').unref();
     sql(`INSERT INTO users (email, name, password_hash) VALUES ('${old}', 'Old', '${await hashPassword('pass-word-123')}')`);
     admin = (await withGoogle(teacher)).c;
-    sql(`UPDATE users SET role = 'admin' WHERE email = '${teacher}'`);
+    sql(`UPDATE users SET role = 'admin', welcomed = 1 WHERE email = '${teacher}'`);
   });
 
   test('L1 it opens the existing account with that address', { skip }, async () => {
@@ -98,6 +98,37 @@ describe('Google sign-in', { concurrency: false }, () => {
     }
     assert.equal((await withGoogle(email)).to, '/');
     assert.equal(count(email), 1);
+  });
+
+  test('W1 a new account sets up its languages and goal before anything else, once', { skip }, async () => {
+    const email = address('fresh');
+    const { c } = await withGoogle(email);
+    const row = () => ({ ...sql(`SELECT ui_lang, learning, meaning, daily_goal, welcomed FROM users WHERE email = '${email}'`)[0] });
+    const pick = async (path: string, choice: string) => {
+      const r = await c.req(path, { form: { choice } });
+      return r.status === 302 ? location(r) : r.status;
+    };
+    for (const path of ['/', '/words', '/account', '/welcome/nowhere']) assert.equal(location(await c.req(path)), '/welcome', path);
+    assert.equal((await c.req('/privacy')).status, 200);
+
+    assert.match(await c.text('/welcome'), /Gia/, 'greeted by name');
+    assert.equal(await pick('/welcome', 'xx'), 200, 'an unknown answer asks again');
+    assert.equal(await pick('/welcome', 'en'), '/welcome/learning');
+    const learning = await c.text('/welcome/learning');
+    assert.match(learning, /Which language do you want to learn/, 'already in the chosen language');
+    assert.equal(learning.match(/class="flag"/g)?.length, 12);
+    assert.equal(await pick('/welcome/learning', 'es'), '/welcome/meaning');
+    assert.equal(row().meaning, 'en', 'meanings in the language of the app are suggested');
+    assert.ok(!(await c.text('/welcome/meaning')).includes('value="es"'));
+    assert.equal(await pick('/welcome/meaning', 'es'), 200, 'never the language being learned');
+    assert.equal(await pick('/welcome/meaning', 'ru'), '/welcome/goal');
+    assert.equal(location(await c.req('/')), '/welcome', 'not finished yet');
+    assert.equal(await pick('/welcome/goal', '30'), '/');
+    assert.deepEqual(row(), { ui_lang: 'en', learning: 'es', meaning: 'ru', daily_goal: 30, welcomed: 1 });
+
+    assert.equal((await c.req('/')).status, 200);
+    assert.equal(location(await c.req('/welcome')), '/', 'asked only once');
+    assert.equal((await (await withGoogle(old)).c.req('/')).status, 200, 'older accounts are not asked');
   });
 
   after(() => {
