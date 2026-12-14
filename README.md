@@ -3,8 +3,8 @@
 **Learn languages through reading.** Tap a word you don't know, see its meaning, hear it, and keep it until you know it.
 
 <p align="center">
-  <img src="docs/screenshots/library-en.png" width="19%" alt="Library: daily goal, words to review and the text to continue">
-  <img src="docs/screenshots/reader-en.png" width="19%" alt="Reader: a tapped word with its meaning and level">
+  <img src="docs/screenshots/library-en.png" width="19%" alt="Library: search, topics, daily goal and the text to continue">
+  <img src="docs/screenshots/reader-en.png" width="19%" alt="Reader: a bubble above the tapped word with its level and meaning">
   <img src="docs/screenshots/words-en.png" width="19%" alt="My words, with flashcards and games">
   <img src="docs/screenshots/review-en.png" width="19%" alt="Flashcard with the sentence the word came from">
   <img src="docs/screenshots/game-en.png" width="19%" alt="Word matching game">
@@ -33,7 +33,7 @@
 3. **Keep** it with a level from 1 to 5. Its yellow fades as you learn it.
 4. **Meet it again** in the next text, on a flashcard or in a game.
 
-Learn **English, Vietnamese, Indonesian, Arabic, Spanish, French, German, Italian, Portuguese, Turkish, Russian or Ukrainian**. Texts can have recordings: they play line by line, one at a time in sentence mode. The library has English texts so far; you can add your own in all of them.
+Learn **English, Vietnamese, Indonesian, Arabic, Spanish, French, German, Italian, Portuguese, Turkish, Russian or Ukrainian**. Every text can be played, sentence by sentence, with a recording or the device's own voice. The library has English texts so far; you can add your own in all of them.
 
 ## Run it
 
@@ -48,7 +48,7 @@ npm start          # http://localhost:8787
 
 Or put it online on Cloudflare's free plan: see [Hosting](docs/hosting.md).
 
-Version 2.0 is being built here, step by step ([plan](docs/version-2/PLAN.md)). For everyday use in a class, take the latest [release](https://github.com/souljasec/iqra/releases).
+For everyday use in a class, take the latest [release](https://github.com/souljasec/iqra/releases).
 
 ## Read more
 

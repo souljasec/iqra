@@ -72,6 +72,8 @@ Colours, corner sizes and both themes come from the brand pack (`src/brand/token
 
 - **Covers:** one drawn scene per topic in `src/lib/covers.ts`, varied by text. Topics without a scene get an open book.
 - **Navigation:** tabs at the bottom on phones, a side bar from 768 px.
+- **Reader:** full screen. Pages are the browser's own sideways scrolling with snap points (`src/scripts/pages.ts`); what a gesture means is decided in `src/lib/gesture.ts`.
+- **Library:** every text is on the page once, in its topic's row (`src/lib/library.ts`). Search and filters only show and hide; a topic or a search turns the rows into a list with CSS.
 - **Screen transitions:** the browser's own page-to-page transitions, in plain CSS. `src/lib/motion.ts` decides the direction. Browsers without them simply change the page, and nothing moves when the device asks for less motion.
 
 ## Develop
@@ -124,5 +126,5 @@ All starter texts use only *to be*, present simple, past simple and future simpl
 
 - Forgot-password emails: needs a domain verified with an email provider (e.g. Resend).
 - Official translation API (see [Hosting](hosting.md#translation-move-to-an-official-api-to-do)).
-- Not yet ported from Lute: pages for long texts, "where else did I see this word", Anki export.
+- Not yet ported from Lute: "where else did I see this word", Anki export.
 - The rest of version 2.0 ([plan](version-2/PLAN.md)), then more languages: [ROADMAP.md](../ROADMAP.md).

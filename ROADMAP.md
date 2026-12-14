@@ -2,9 +2,9 @@
 
 What comes next, in order. Small fixes and the items in "Known gaps" in [docs/development.md](docs/development.md) are not repeated here.
 
-## 1. Version 2.0 (in progress)
+## 1. After version 2.2
 
-The plan, with its steps and what is done, is in [docs/version-2/PLAN.md](docs/version-2/PLAN.md). In short: learn English, Vietnamese, Indonesian or Arabic in one app, a new design, and a reader with a player and sentence mode. Versions 2.1 and 2.2 are outlined there too.
+2.2 brought the new reader, player, flashcards and library ([what was built](docs/version-2/READER-PLAN.md)). Still open from [docs/version-2/PLAN.md](docs/version-2/PLAN.md): word notes, a word list for a text, "% new words" on the library's cards, a statistics page, reverse flashcards, an easy-reading font, printing, and sharing to the app on Android.
 
 ## 2. More languages
 
