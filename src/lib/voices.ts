@@ -37,3 +37,6 @@ export function chooseVoice<V extends Voice>(vs: V[], uri: string, lang: Learn):
   }
   return undefined;
 }
+
+/** Whether the device can read a language aloud. Some report their voices late: none at all yet is not a no. */
+export const canSpeak = (hasSpeech: boolean, allVoices: number, forLanguage: number) => hasSpeech && (forLanguage > 0 || allVoices === 0);

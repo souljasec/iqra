@@ -27,7 +27,7 @@ export const onRequest = defineMiddleware(async (ctx, next) => {
   if (path.startsWith('/admin') && user?.role !== 'admin') return ctx.redirect('/');
 
   const res = await next();
-  // Pages show personal data: never cache them in shared caches.
-  if (!path.startsWith('/_astro/')) res.headers.set('cache-control', 'private, no-store');
+  // Pages show personal data: never cache them. Recordings say themselves how long a device keeps them.
+  if (!path.startsWith('/audio/')) res.headers.set('cache-control', 'private, no-store');
   return res;
 });

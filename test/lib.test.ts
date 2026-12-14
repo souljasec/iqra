@@ -611,7 +611,8 @@ test('Google addresses and in-app browsers', () => {
 });
 
 import { keyOf, parseParagraph as arabic, gapSplit as gap } from '../src/lib/tokenize.ts';
-import { byteRange, isStoredRecording, lineAt, lineEnd, parseCues } from '../src/lib/player.ts';
+import { byteRange, cut, followBy, isStoredRecording, lineAt, lineEnd, lineStep, nextSpeed, parseCues, playFrom, resumeAt, savedSpeed, toQueue } from '../src/lib/player.ts';
+import { canSpeak } from '../src/lib/voices.ts';
 
 test('Arabic: words are split, and vowel marks do not make a different word', () => {
   const [first, second] = arabic('هَلْ هُوَ هُنَا؟ نَعَمْ.', 'ar');
@@ -629,6 +630,47 @@ test('player: the line being heard, and where it ends', () => {
 test('player: parts of a recording', () => {
   assert.deepEqual(['bytes=0-1', 'bytes=5-', 'bytes=-4', 'bytes=8-99'].map((h) => byteRange(h, 10)), [[0, 1], [5, 9], [6, 9], [8, 9]]);
   assert.deepEqual([null, 'bytes=-', 'bytes=20-', 'items=1-2'].map((h) => byteRange(h, 10)), [null, null, null, null]);
+});
+
+test('player: part of a file, whatever pieces it arrives in', async () => {
+  const bytes = Uint8Array.from({ length: 10 }, (_, i) => i);
+  for (const size of [1, 3, 10]) {
+    const pieces = Array.from({ length: Math.ceil(10 / size) }, (_, i) => bytes.subarray(i * size, (i + 1) * size));
+    for (const [from, to] of [[0, 1], [2, 7], [9, 9], [0, 9]]) {
+      const got = await new Response(ReadableStream.from(pieces).pipeThrough(cut(from, to) as any) as any).arrayBuffer();
+      assert.deepEqual([...new Uint8Array(got)], [...bytes.subarray(from, to + 1)], `${size}: ${from}-${to}`);
+    }
+  }
+});
+
+test('player: what a recording does next', () => {
+  const cues = [1, 4, 9];
+  assert.deepEqual([lineStep(cues, 0, 5, false), lineStep(cues, 2, 99, false)], [1, 2], 'runs on into the next line');
+  assert.deepEqual([lineStep(cues, 0, 3.9, true), lineStep(cues, 0, 3.95, true), lineStep(cues, 2, 99, true)], [0, null, 2], 'sentence mode stops at the end of its line');
+  assert.equal(resumeAt(cues, 1, 6), 6, 'goes on where it was');
+  assert.deepEqual([resumeAt(cues, 1, 2), resumeAt(cues, 0, 3.95), resumeAt(cues, 2, Infinity), resumeAt([], 0, Infinity)], [4, 1, 9, 0], 'else from the start of the line');
+});
+
+test('player: which lines are played and queued', () => {
+  assert.deepEqual([playFrom(7, true, false), playFrom(7, true, true), playFrom(7, false, false)], [0, 7, 7]);
+  assert.deepEqual([toQueue(0, 3, false), toQueue(2, 3, false), toQueue(0, 3, true)], [[0, 1], [2], [0]]);
+});
+
+test('player: speed', () => {
+  assert.deepEqual([1, 1.15, 0.7, 0.85, 3].map(nextSpeed), [1.15, 0.7, 0.85, 1, 1]);
+  assert.deepEqual(['0.85', '2', null, 'x'].map(savedSpeed), [0.85, 1, 1, 1]);
+});
+
+test('player: the text moves only when the line is off screen', () => {
+  const view = { top: 100, bottom: 500 };
+  const line = (top: number, bottom: number) => followBy({ top, bottom }, view);
+  assert.deepEqual([line(100, 130), line(470, 500)], [0, 0], 'visible');
+  assert.deepEqual([line(480, 510), line(40, 70)], [380, -60], 'partly below, above');
+  assert.deepEqual([line(120, 900), line(400, 1200)], [0, 300], 'taller than the screen');
+});
+
+test('device voice: none for the language', () => {
+  assert.deepEqual([canSpeak(true, 5, 1), canSpeak(true, 5, 0), canSpeak(true, 0, 0), canSpeak(false, 0, 0)], [true, false, true, false]);
 });
 
 test('stored recordings cannot be asked for directly', () => {

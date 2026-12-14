@@ -16,6 +16,41 @@ export const lineAt = (cues: number[], time: number) => Math.max(0, cues.filter(
 /** Where a line ends: where the next one starts; the last one runs to the end of the recording. */
 export const lineEnd = (cues: number[], i: number) => cues[i + 1] ?? Infinity;
 
+/**
+ * What a playing recording does now: the line to show, or null to stop because sentence mode
+ * plays only one line. It stops a moment early, so the next line is never heard.
+ */
+export const lineStep = (cues: number[], at: number, time: number, one: boolean): number | null =>
+  !one ? lineAt(cues, time) : time >= lineEnd(cues, at) - 0.06 ? null : at;
+
+/** Where to play line `i` from: on from the same place when the recording is inside it, else its start. */
+export const resumeAt = (cues: number[], i: number, time: number): number =>
+  lineAt(cues, time) === i && time < lineEnd(cues, i) - 0.1 ? time : (cues[i] ?? 0);
+
+/** The line that playing starts with: the first one again once the whole text has been heard. */
+export const playFrom = (at: number, heardAll: boolean, one: boolean) => (heardAll && !one ? 0 : at);
+
+/** The lines to hand to the device voice: one more than is being read, so there is no gap between them. */
+export const toQueue = (i: number, count: number, one: boolean): number[] => (one ? [i] : [i, i + 1].filter((n) => n < count));
+
+/** Playing speeds in the order the button goes through them. They multiply the account's speech rate. */
+export const SPEEDS = [1, 1.15, 0.7, 0.85];
+
+export const nextSpeed = (speed: number) => SPEEDS[(SPEEDS.indexOf(speed) + 1) % SPEEDS.length];
+
+/** The speed remembered on this device, or normal when there is none (or it no longer exists). */
+export const savedSpeed = (raw: string | null) => (SPEEDS.includes(Number(raw)) ? Number(raw) : 1);
+
+/**
+ * How far to scroll so the line being heard can be read: not at all while it is on screen, else
+ * until it is at the top, as a turned page. A line taller than the screen only needs its start.
+ */
+export function followBy(line: { top: number; bottom: number }, view: { top: number; bottom: number }): number {
+  const fits = line.bottom - line.top <= view.bottom - view.top;
+  const seen = line.top >= view.top && (fits ? line.bottom <= view.bottom : line.top < (view.top + view.bottom) / 2);
+  return seen ? 0 : line.top - view.top;
+}
+
 /** The bytes a Range header asks of a file of `size`, both ends included. Null = send it all. */
 export function byteRange(header: string | null, size: number): [number, number] | null {
   const m = /^bytes=(\d*)-(\d*)$/.exec(header ?? '');
@@ -24,6 +59,19 @@ export function byteRange(header: string | null, size: number): [number, number]
   const from = m[1] ? Number(m[1]) : Math.max(0, size - Number(m[2]));
   const to = m[1] && m[2] ? Math.min(Number(m[2]), size - 1) : size - 1;
   return from <= to ? [from, to] : null;
+}
+
+/** Passes on only the bytes `from`..`to` of a stream (both included), so a file is never held in memory whole. */
+export function cut(from: number, to: number): TransformStream<Uint8Array, Uint8Array> {
+  let pos = 0;
+  return new TransformStream({
+    transform(chunk, out) {
+      const part = chunk.subarray(Math.max(0, from - pos), Math.max(0, to + 1 - pos));
+      pos += chunk.length;
+      if (part.length) out.enqueue(part);
+      if (pos > to) out.terminate();
+    },
+  });
 }
 
 /** Whether an address points straight at a stored recording (public/recordings), however it is written. */

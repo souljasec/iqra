@@ -590,7 +590,10 @@ describe('security', { concurrency: false }, () => {
     mkdirSync('public/recordings', { recursive: true });
     writeFileSync(`public/recordings/${RUN}.mp3`, 'sound');
     try {
-      assert.equal(await c.text(`/audio/${RUN}.mp3`), 'sound');
+      const whole = await c.req(`/audio/${RUN}.mp3`);
+      assert.deepEqual([await whole.text(), whole.headers.get('cache-control')], ['sound', 'private, max-age=2592000']);
+      const part = await c.req(`/audio/${RUN}.mp3`, { headers: { range: 'bytes=1-3' } });
+      assert.deepEqual([part.status, part.headers.get('content-range'), await part.text()], [206, 'bytes 1-3/5', 'oun']);
       assert.equal(location(await new Client().req(`/audio/${RUN}.mp3`)), '/login');
       for (const c2 of [c, new Client()]) assert.equal((await c2.req(`/recordings/${RUN}.mp3`)).status, 404);
     } finally {

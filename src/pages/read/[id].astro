@@ -105,6 +105,7 @@ const config = {
   </div>
 
   <div id="player" data-config={JSON.stringify({ lang: text.lang, rate: user.speech_rate, audio, cues })}>
+    <p id="no-voice" role="status" hidden>{t('player.noVoice')}</p>
     <button id="mode" class="icon-btn" aria-pressed="false" aria-label={t('player.mode')} title={t('player.mode')}>☰</button>
     <button id="prev" class="icon-btn" aria-label={t('player.prev')}>‹</button>
     <button id="play" class="icon-btn" aria-pressed="false" aria-label={t('player.play')}><span class="on">❚❚</span><span class="off">▶</span></button>
@@ -227,6 +228,7 @@ const config = {
   #player [aria-pressed='true']#mode { background: var(--accent); color: var(--paper); }
   #player .on, #player.playing .off { display: none; }
   #player.playing .on { display: inline; }
+  #no-voice { position: absolute; inset: auto 0 100% 0; margin: 0 auto 0.5rem; width: fit-content; max-width: min(26rem, calc(100% - 2rem)); padding: 0.75rem 1rem; border-radius: var(--r-card); background: var(--ink); color: var(--paper); font-size: 0.9375rem; line-height: 1.45; }
   #line { min-width: 3.5rem; text-align: center; }
   main:has(#player) { padding-bottom: calc(var(--tabs-h) + var(--safe-b) + 6rem); }
   #text p.current, #text .s.current { background: var(--paper-warm); border-radius: var(--r); }
@@ -304,6 +306,7 @@ const config = {
   .tr { color: var(--ink-mute); }
   .tw { border-radius: 3px; }
   .tw.now { background: var(--saffron); color: var(--on-saffron); }
+  #text .w.now { background: var(--saffron); color: var(--on-saffron); }
   .resizer { display: none; }
 
   /* Computer: text fills the left, the translation is a resizable panel on the right (like Lute). */
@@ -328,6 +331,5 @@ const config = {
 </style>
 
 <script>
-  import '../../scripts/reader.ts';
-  import '../../scripts/player.ts';
+  import '../../scripts/reader.ts'; // brings the player
 </script>

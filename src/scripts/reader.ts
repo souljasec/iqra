@@ -4,6 +4,7 @@
 // the last; statuses in lib/terms.ts, words without a status are new.
 // Text from outside sources is only ever set via textContent.
 
+import { isPlaying, pause } from './player.ts';
 import { speak } from './voice.ts';
 import { brand } from '../brand/brand';
 import type { Learn } from '../lib/languages.ts';
@@ -51,6 +52,7 @@ function wordSpan(p: WordPart, bold: boolean) {
 
 function say(text: string, el: HTMLElement) {
   const spans = [...el.querySelectorAll<HTMLElement>('.tw')];
+  pause();
   unmark();
   speak(text, config.lang, config.rate, (u) => {
     u.onboundary = (e) => markSpoken(spans, e);
@@ -382,7 +384,7 @@ function openAt(w: HTMLElement) {
 function close() {
   $('sheet').hidden = true;
   document.body.style.paddingBottom = '';
-  window.speechSynthesis?.cancel();
+  if (!isPlaying()) window.speechSynthesis?.cancel();
   clearMarks();
 }
 
