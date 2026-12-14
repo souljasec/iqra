@@ -30,6 +30,8 @@ export const ICONS = {
   ignore: '<circle cx="12" cy="12" r="8"/><path d="m6.5 6.5 11 11"/>',
   playFill: '<path d="M8 5.5v13l10.5-6.5z" fill="currentColor"/>',
   pauseFill: '<path d="M8.5 6v12M15.5 6v12" stroke-width="4"/>',
+  search: '<circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/>',
+  filter: '<path d="M4 7h16M7 12h10M10 17h4"/>',
   logout: '<path d="M10 4H5v16h5M15 8l4 4-4 4M19 12H9.5"/>',
 } as const;
 

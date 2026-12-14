@@ -2,6 +2,7 @@
 import App from '../layouts/App.astro';
 import Cover from '../components/Cover.astro';
 import Icon from '../components/Icon.astro';
+import { CLASS, fold, MINE, minutes, OTHER, shelves, unfinished } from '../lib/library.ts';
 import { cameFrom, leftText } from '../lib/motion.ts';
 import { listTexts, termCounts } from '../lib/texts.ts';
 import { today } from '../lib/xp.ts';
@@ -15,182 +16,219 @@ const [texts, counts, day, inClass] = await Promise.all([
   today(user),
   env.DB.prepare('SELECT 1 FROM class_members WHERE user_id = ? LIMIT 1').bind(user.id).first(),
 ]);
-// Goal ring: circumference of r=26 is 2πr ≈ 163.4.
-const ringLen = 163.4;
-const ringDone = Math.min(1, day.xp / day.goal) * ringLen;
-const minutes = (chars: number) => Math.max(1, Math.round(chars / 5 / 120)); // ~120 words/min for learners
-const tag = (x: (typeof texts)[number]) =>
-  x.owner_id === user.id ? ['mine', t('library.mine')] : x.visibility === 'classes' ? ['class', t('library.class')] : ['all', t('library.all')];
-const finishedCount = texts.filter((x) => x.finished_at).length;
-// Texts come newest first. Category dropdown: easiest level first (Kids on top), then by name; own texts last.
-const MINE = '__mine';
-const catOf = (x: (typeof texts)[number]) => (x.owner_id === user.id ? MINE : x.category);
-const minLvl = (c: string) => Math.min(...texts.filter((x) => catOf(x) === c).map((x) => x.level || 9));
-const cats = [...new Set(texts.map(catOf))].filter((c) => c && c !== MINE).sort((a, b) => minLvl(a) - minLvl(b) || a.localeCompare(b));
-const hasMine = texts.some((x) => catOf(x) === MINE);
+const names: Record<string, string> = { [MINE]: t('library.mine'), [CLASS]: t('library.class'), [OTHER]: t('library.other') };
+const rows = shelves(texts, user.id).map((r) => ({ ...r, name: names[r.key] ?? r.key }));
 const levels = ([1, 2, 3] as const).filter((n) => texts.some((x) => x.level === n));
-// "Continue reading": the most recently opened text that isn't finished.
-const resume = texts.filter((x) => x.opened_at && !x.finished_at).sort((a, b) => b.opened_at! - a.opened_at!)[0];
-// Coming back from a text, its cover travels from the reader into this page: the big card if it has one.
+const finishedCount = texts.filter((x) => x.finished_at).length;
+const resume = unfinished(texts);
+// Coming back from a text, its cover travels from the reader into this page: the "continue" card if it has one.
 const left = leftText(cameFrom(Astro.request.headers.get('referer'), Astro.url.origin));
 ---
 
 <App title={t('tab.library')} heading={false}>
-  <section class="hello">
-    <h2>{t('library.hello')}, {user.name}</h2>
-    <a class="btn small quiet add" href="/texts/edit"><Icon name="plus" size={18} />{t('admin.add')}</a>
-  </section>
+  <a class="action add" slot="action" href="/texts/edit"><Icon name="plus" size={20} />{t('admin.add')}</a>
 
-  <section class="today card">
-    <svg class="ring" viewBox="0 0 64 64" aria-hidden="true">
-      <circle cx="32" cy="32" r="26" class="ring-bg" />
-      <circle cx="32" cy="32" r="26" class="ring-fg" stroke-dasharray={`${ringDone} ${ringLen}`} />
-    </svg>
-    <div class="today-text">
-      <span class="today-xp"><b>{day.xp}</b> / {day.goal} {t('xp.today')}</span>
-      <span class:list={['streak', { cold: day.streak === 0 }]}>
-        <Icon name="flame" size={18} /> {day.streak > 0 ? `${day.streak} ${t('xp.streak')}` : t('xp.startStreak')}
-      </span>
-    </div>
+  <div id="library" data-left={left || undefined}>
+    <form class="search" role="search">
+      <Icon name="search" size={22} />
+      <input id="find" type="search" aria-label={t('library.search')} placeholder={t('library.search')} autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" />
+      <button id="clear" type="button" hidden aria-label={t('library.clear')}><Icon name="close" size={18} /></button>
+    </form>
+
     {
-      inClass && (
-        <a class="board" href="/leaderboard" aria-label={t('board.title')}>
-          <Icon name="trophy" size={24} />
-        </a>
+      (rows.length > 1 || levels.length > 1) && (
+        <div class="chips" id="topics" role="group" aria-label={t('texts.category')}>
+          {levels.length > 1 && (
+            <button id="filter" type="button" aria-expanded="false" aria-controls="by-level" aria-label={t('texts.level')}><Icon name="filter" size={24} /></button>
+          )}
+          {rows.length > 1 && (
+            <>
+              <button type="button" class="chip" data-topic="" aria-pressed="true">{t('library.allCats')}</button>
+              {rows.map((r) => (
+                <button type="button" class="chip" data-topic={r.key} aria-pressed="false"><Cover category={r.key} id={0} />{r.name}</button>
+              ))}
+            </>
+          )}
+        </div>
       )
     }
-  </section>
-
-  <dl class="stats">
-    <div class="card"><dt>{counts.known ?? 0}</dt><dd>{t('library.known')}</dd></div>
-    <div class="card"><dt>{counts.learning ?? 0}</dt><dd>{t('library.learning')}</dd></div>
-    <div class="card"><dt>{finishedCount}</dt><dd>{t('library.finishedCount')}</dd></div>
-  </dl>
-
-  {
-    (counts.due ?? 0) > 0 && (
-      <a class="due card" href="/review">
-        <span class="due-n">{counts.due}</span>
-        <span class="due-t">{t('review.due')}</span>
-        <span class="btn small">{t('review.start')}</span>
-      </a>
-    )
-  }
-
-  {
-    resume && (
-      <a class="resume card" href={`/read/${resume.id}`}>
-        <Cover category={resume.category} id={resume.id} moving={resume.id === left} />
-        <span class="r-text">
-          <span class="eyebrow">{t('library.continue')}</span>
-          <span class="r-title" dir="auto">{resume.title}</span>
-        </span>
-        <span class="go" aria-hidden="true"><Icon name="back" size={22} /></span>
-      </a>
-    )
-  }
-
-  {
-    (cats.length > 1 || hasMine) && (
-      <label class="catpick">
-        <span class="sr">{t('texts.category')}</span>
-        <select id="cat">
-          <option value="">{t('library.allCats')} · {texts.length}</option>
-          {cats.map((c) => <option value={c}>{c} · {texts.filter((x) => catOf(x) === c).length}</option>)}
-          {hasMine && <option value={MINE}>{t('library.mine')} · {texts.filter((x) => catOf(x) === MINE).length}</option>}
-        </select>
-      </label>
-    )
-  }
-  {
-    levels.length > 1 && (
-      <nav class="chips levels" aria-label={t('texts.level')}>
-        <button data-lvl="" aria-pressed="true">{t('library.allLevels')}</button>
-        {levels.map((n) => (
-          <button data-lvl={n} aria-pressed="false" class={`l${n}`}><span class="bars" aria-hidden="true"><i /><i /><i /></span>{t(`level.${n}`)}</button>
-        ))}
-      </nav>
-    )
-  }
-
-  {texts.length === 0 && <p class="muted">{t('library.empty')}</p>}
-  <ul class="list">
     {
-      texts.map((x) => {
-        const [kind, label] = tag(x);
-        return (
-          <li data-cat={catOf(x)} data-lvl={x.level}>
-            <a href={`/read/${x.id}`} class="card item">
-              <Cover category={x.category} id={x.id} moving={x.id === left && x.id !== resume?.id} />
-              <span class="title" dir="auto">{x.title}</span>
-              <span class="meta">
-                {x.category && x.owner_id !== user.id ? <span class="tag cat">{x.category}</span> : <span class={`tag ${kind}`}>{label}</span>}
-                {x.level > 0 && <span class={`lvl l${x.level}`}><span class="bars" aria-hidden="true"><i /><i /><i /></span>{t(`level.${x.level as 1 | 2 | 3}`)}</span>}
-                <span>{minutes(x.chars)} {t('library.min')}</span>
-                {x.finished_at && (
-                  <span class="done"><Icon name="check" size={16} />{t('library.done').replace(/^✓\s*/, '')}</span>
-                )}
-              </span>
-            </a>
-          </li>
-        );
-      })
+      levels.length > 1 && (
+        <div class="chips" id="by-level" role="group" aria-label={t('texts.level')} hidden>
+          <button type="button" class="chip" data-level="" aria-pressed="true">{t('library.allLevels')}</button>
+          {levels.map((n) => (
+            <button type="button" class={`chip l${n}`} data-level={n} aria-pressed="false"><span class="bars" aria-hidden="true"><i /><i /><i /></span>{t(`level.${n}`)}</button>
+          ))}
+        </div>
+      )
     }
-  </ul>
+
+    <div class="home-only">
+      <section class="today card">
+        <svg class="ring" viewBox="0 0 64 64" aria-hidden="true">
+          <circle cx="32" cy="32" r="27" />
+          <circle class="won" cx="32" cy="32" r="27" pathLength="1" style={`--done:${Math.min(1, day.xp / day.goal)}`} />
+        </svg>
+        <div class="today-text">
+          <h2>{t('library.hello')}, {user.name}</h2>
+          <p><b>{day.xp}</b> / {day.goal} {t('xp.today')}</p>
+          <p class:list={['streak', { cold: day.streak === 0 }]}>
+            <Icon name="flame" size={18} /> {day.streak > 0 ? `${day.streak} ${t('xp.streak')}` : t('xp.startStreak')}
+          </p>
+        </div>
+        {
+          inClass && (
+            <a class="board" href="/leaderboard" aria-label={t('board.title')}>
+              <Icon name="trophy" size={24} />
+            </a>
+          )
+        }
+        <dl class="stats">
+          <div><dt>{counts.known ?? 0}</dt><dd>{t('library.known')}</dd></div>
+          <div><dt>{counts.learning ?? 0}</dt><dd>{t('library.learning')}</dd></div>
+          <div><dt>{finishedCount}</dt><dd>{t('library.finishedCount')}</dd></div>
+        </dl>
+      </section>
+
+      {
+        (counts.due ?? 0) > 0 && (
+          <a class="due card" href="/review">
+            <span class="due-n">{counts.due}</span>
+            <span class="due-t">{t('review.due')}</span>
+            <span class="btn small">{t('review.start')}</span>
+          </a>
+        )
+      }
+
+      {
+        resume && (
+          <a class="resume card" href={`/read/${resume.id}`}>
+            <Cover category={resume.category} id={resume.id} moving={resume.id === left} />
+            <span class="r-text">
+              <span class="eyebrow">{t('library.continue')}</span>
+              <span class="r-title" dir="auto">{resume.title}</span>
+            </span>
+            <span class="go" aria-hidden="true"><Icon name="chevron" size={22} /></span>
+          </a>
+        )
+      }
+    </div>
+
+    {
+      rows.map((r) => (
+        <section class="shelf" data-topic={r.key}>
+          <header>
+            <h2 dir="auto">{r.name}</h2>
+            {rows.length > 1 && r.texts.length > 1 && (
+              <button type="button" class="all" data-topic={r.key} aria-label={`${t('library.allCats')}: ${r.name}`}>{t('library.allCats')} <span class="n">{r.texts.length}</span></button>
+            )}
+          </header>
+          <ul>
+            {r.texts.map((x) => (
+              <li data-id={x.id} data-level={x.level} data-words={fold(`${x.title} ${x.category} ${r.name}`)}>
+                <a href={`/read/${x.id}`}>
+                  <Cover category={x.category} id={x.id} moving={x.id === left && x.id !== resume?.id} />
+                  <span class="title" dir="auto">{x.title}</span>
+                  <span class="meta">
+                    {x.level > 0 && <span class={`lvl l${x.level}`}><span class="bars" aria-hidden="true"><i /><i /><i /></span>{t(`level.${x.level as 1 | 2 | 3}`)}</span>}
+                    <span>{minutes(x.chars)} {t('library.min')}</span>
+                    {x.finished_at && <span class="done"><Icon name="check" size={16} />{t('library.done').replace(/^✓\s*/, '')}</span>}
+                  </span>
+                </a>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ))
+    }
+    <p id="none" class="muted" role="status" hidden>{t('library.none')}</p>
+    {texts.length === 0 && <p class="muted">{t('library.empty')}</p>}
+  </div>
 </App>
 
 <style>
-  .hello { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin: 0.5rem 0 1rem; }
-  .hello h2 { font-size: 1.5rem; font-weight: 700; letter-spacing: -0.03em; min-width: 0; overflow-wrap: anywhere; }
-  .add { flex: none; gap: 0.35rem; padding-inline: 0.875rem; white-space: nowrap; }
+  .add { gap: 0.3rem; margin-left: auto; white-space: nowrap; }
+  #library { margin-top: -0.75rem; }
 
-  .today { display: flex; align-items: center; gap: 0.875rem; padding: 0.75rem 1rem; margin-bottom: 0.5rem; }
-  .ring { width: 56px; height: 56px; flex: none; transform: rotate(-90deg); }
-  .ring circle { fill: none; stroke-width: 7; stroke-linecap: round; }
-  .ring-bg { stroke: var(--paper-dim); }
-  .ring-fg { stroke: var(--accent); }
-  .today-text { flex: 1; display: grid; gap: 0.2rem; min-width: 0; }
-  .today-xp { font: 500 1rem/1.3 var(--font-display); }
-  .today-xp b { font-size: 1.25rem; color: var(--accent); }
-  .streak { display: inline-flex; align-items: center; gap: 0.3rem; font-size: 0.875rem; font-weight: 600; color: var(--streak); }
-  .streak.cold { color: var(--ink-mute); font-weight: 500; }
-  .board { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: var(--paper-warm); color: var(--ink); flex: none; }
+  .search { position: relative; display: flex; align-items: center; height: 3.25rem; margin-bottom: 0.625rem; border-radius: 1.625rem; background: var(--paper-warm); color: var(--ink-mute); }
+  .search > :global(svg) { position: absolute; left: 1.125rem; pointer-events: none; }
+  #find { width: 100%; height: 100%; padding: 0 3.25rem; border: 0; border-radius: inherit; background: none; color: var(--ink); font: 400 1.0625rem/1.3 var(--font-body); appearance: none; -webkit-appearance: none; }
+  #find::placeholder { color: var(--ink-mute); opacity: 1; }
+  #find::-webkit-search-cancel-button { display: none; }
+  #find:focus { outline: 2px solid var(--accent); }
+  #clear { position: absolute; right: 0.25rem; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--ink-mute); cursor: pointer; }
 
-  .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.5rem; margin: 0 0 1rem; }
-  .stats div { padding: 0.75rem 0.5rem 0.6rem; text-align: center; }
-  .stats dt { font: 700 1.625rem/1 var(--font-display); color: var(--accent); letter-spacing: -0.02em; }
-  .stats dd { margin: 0.35rem 0 0; font-size: 0.8125rem; line-height: 1.25; color: var(--ink-mute); }
-
-  .resume { position: relative; display: block; margin-bottom: 1.25rem; overflow: hidden; background: var(--paper-warm); border-color: transparent; border-radius: 20px; text-decoration: none; color: var(--ink); }
-  .resume :global(.cover) { height: 11rem; border-radius: 0; }
-  .r-text { display: grid; gap: 0.15rem; padding: 0.875rem 5.5rem 1rem 1rem; }
-  .r-title { font: 700 1.3125rem/1.25 var(--font-display); letter-spacing: -0.02em; overflow-wrap: anywhere; }
-  .go { position: absolute; right: 1rem; top: calc(11rem - 2rem); display: grid; place-items: center; width: 3.5rem; height: 3.5rem; box-sizing: content-box; border: 4px solid var(--paper-warm); border-radius: 50%; background: var(--accent); color: var(--paper); }
-  .go :global(svg) { transform: rotate(180deg); }
-  @media (min-width: 48rem) {
-    .resume { display: grid; grid-template-columns: 1.1fr 1fr; align-items: center; }
-    .resume :global(.cover) { height: 14rem; }
-    .r-text { padding: 1rem 1.25rem 4.5rem; }
-    .go { top: auto; bottom: 1rem; border: 0; }
+  /* Rows to swipe, from edge to edge on a phone */
+  .chips, .shelf ul { display: flex; overflow-x: auto; overscroll-behavior-x: contain; margin-inline: -1rem; padding-inline: 1rem; scroll-padding-inline: 1rem; scrollbar-width: none; }
+  .chips::-webkit-scrollbar { display: none; }
+  .chips { gap: 0.5rem; padding-block: 5px; margin-block: -3px calc(0.75rem - 3px); }
+  .chip {
+    flex: none; display: inline-flex; align-items: center; gap: 0.5rem; min-height: 2.75rem; padding: 0.25rem 1.125rem;
+    border: 1px solid var(--rule); border-radius: 1.375rem; background: var(--surface); color: var(--ink); font: 500 1rem/1 var(--font-display); white-space: nowrap; cursor: pointer;
   }
+  .chip:has(.cover) { padding-left: 0.375rem; }
+  .chip :global(.cover) { width: 2rem; height: 2rem; border-radius: 50%; }
+  .chip[class*=' l'] { color: var(--lv); }
+  .chip[aria-pressed='true'] { background: var(--lv, var(--ink)); border-color: transparent; color: var(--paper); }
+  #filter { position: relative; flex: none; display: grid; place-items: center; width: 44px; height: 44px; margin-left: -0.625rem; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--ink); cursor: pointer; }
+  #filter[aria-expanded='true'] { background: var(--paper-warm); }
+  #filter.on::after { content: ''; position: absolute; top: 8px; right: 8px; width: 9px; height: 9px; border: 2px solid var(--paper); border-radius: 50%; background: var(--accent); box-sizing: content-box; }
 
-  .due { display: flex; align-items: center; gap: 0.75rem; padding: 0.75rem 1rem; margin-bottom: 0.75rem; text-decoration: none; color: var(--ink); }
+  .listing .home-only { display: none; }
+  .today { display: flex; flex-wrap: wrap; align-items: center; gap: 0 0.875rem; padding: 0.875rem 1rem 0.75rem; margin-bottom: 0.625rem; }
+  .ring { width: 60px; height: 60px; flex: none; transform: rotate(-90deg); }
+  .ring circle { fill: none; stroke-width: 7; stroke: color-mix(in srgb, var(--saffron) 32%, transparent); }
+  .ring .won { stroke: var(--saffron); stroke-dasharray: var(--done) 1; }
+  .today-text { flex: 1; min-width: 0; }
+  .today-text h2 { font-size: 1.1875rem; overflow-wrap: anywhere; }
+  .today-text p { margin: 0.15rem 0 0; font-size: 0.9375rem; line-height: 1.35; }
+  .today-text .streak { display: flex; align-items: center; gap: 0.25rem; font-weight: 600; color: var(--streak); }
+  .today-text .streak.cold { color: var(--ink-mute); font-weight: 500; }
+  .board { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: var(--paper-warm); color: var(--ink); flex: none; }
+  .stats { flex: 1 0 100%; display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.5rem; margin: 0.75rem 0 0; padding-top: 0.625rem; border-top: 1px solid var(--rule); text-align: center; }
+  .stats dt { font: 700 1.1875rem/1.1 var(--font-display); }
+  .stats dd { margin: 0.1rem 0 0; font-size: 0.8125rem; line-height: 1.25; color: var(--ink-mute); }
+
+  .due { display: flex; align-items: center; gap: 0.75rem; padding: 0.625rem 0.75rem 0.625rem 1rem; margin-bottom: 0.625rem; text-decoration: none; color: var(--ink); }
   .due-n { font: 700 1.625rem/1 var(--font-display); color: var(--accent); }
   .due-t { flex: 1; font: 500 1rem/1.3 var(--font-display); }
 
-  .list { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.5rem; }
-  .item { display: grid; grid-template-columns: 5.75rem minmax(0, 1fr); gap: 0.3rem 0.875rem; padding: 0.625rem; text-decoration: none; color: var(--ink); }
-  .item :global(.cover) { grid-row: 1 / 3; width: 5.75rem; height: 4.3125rem; }
-  .item .title { align-self: end; }
-  .item .meta { align-self: start; }
-  .item:active { background: var(--paper-warm); }
-  @media (hover: hover) { .item:hover { border-color: var(--rule-strong); } }
-  .title { font: 500 1.0625rem/1.3 var(--font-display); letter-spacing: -0.01em; overflow-wrap: anywhere; }
-  .meta { display: flex; align-items: center; gap: 0.25rem 0.6rem; flex-wrap: wrap; font-size: 0.875rem; color: var(--ink-mute); }
-  .tag { padding: 0.1rem 0.5rem; border-radius: 6px; font: 500 0.8125rem/1.4 var(--font-display); }
-  .tag.all { background: var(--paper-warm); color: var(--ink-soft); }
-  .tag.class, .tag.mine { background: color-mix(in srgb, var(--accent) 12%, transparent); color: var(--accent); }
-  .tag.cat { background: var(--paper-warm); color: var(--ink-soft); }
+  .resume { display: flex; align-items: center; gap: 0.875rem; padding: 0.625rem; background: var(--paper-warm); border-color: transparent; text-decoration: none; color: var(--ink); }
+  .resume :global(.cover) { width: 5.75rem; height: 5rem; }
+  .r-text { flex: 1; min-width: 0; display: grid; gap: 0.15rem; }
+  .r-title { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; text-align: left; font: 700 1.0625rem/1.3 var(--font-display); letter-spacing: -0.01em; overflow-wrap: anywhere; }
+  .go { flex: none; display: grid; place-items: center; width: 2.75rem; height: 2.75rem; border-radius: 50%; background: var(--accent); color: var(--paper); }
+
+  .shelf { margin-top: 1.5rem; }
+  .shelf header { display: flex; align-items: center; justify-content: space-between; gap: 1rem; min-height: 44px; }
+  .shelf h2 { min-width: 0; font-size: 1.3125rem; overflow-wrap: anywhere; }
+  .all { flex: none; min-height: 44px; margin-right: -0.5rem; padding: 0 0.5rem; border: 0; background: none; color: var(--accent); font: 500 1rem/1 var(--font-display); cursor: pointer; }
+  .all .n { color: var(--ink-mute); font-weight: 400; }
+  .shelf ul { list-style: none; margin-block: 0; padding-block: 2px 0.25rem; gap: 0.875rem; scroll-snap-type: x proximity; }
+  .shelf li { flex: none; width: min(15rem, 66vw); scroll-snap-align: start; }
+  .shelf a { display: grid; gap: 0.2rem; color: var(--ink); text-decoration: none; border-radius: var(--r-card); }
+  .shelf a :global(.cover) { width: 100%; aspect-ratio: 16 / 9; margin-bottom: 0.4rem; border-radius: var(--r-card); transition: transform 0.16s; }
+  .shelf a:active :global(.cover) { transform: scale(0.97); }
+  .title { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; text-align: left; font: 500 1.0625rem/1.3 var(--font-display); letter-spacing: -0.01em; overflow-wrap: anywhere; }
+  .meta { display: flex; align-items: center; gap: 0.1rem 0.6rem; flex-wrap: wrap; font-size: 0.875rem; color: var(--ink-mute); }
+  .done { display: inline-flex; align-items: center; gap: 0.2rem; color: var(--accent); font-weight: 600; }
+  /* With a mouse there is no swipe, so the row shows its scroll bar. */
+  @media (hover: hover) and (pointer: fine) {
+    .shelf ul { scrollbar-width: thin; scrollbar-color: var(--rule-strong) transparent; }
+    .shelf a:hover .title { color: var(--accent); }
+  }
+  @media (min-width: 48rem) { #library { margin-top: 0; } }
+
+  /* One topic, or what the search found: the same cards as one list */
+  .listing .shelf { margin-top: 0.75rem; }
+  .listing .all { display: none; }
+  .listing .shelf ul { display: grid; gap: 0.875rem; overflow: visible; margin-inline: 0; padding-inline: 0; }
+  .listing .shelf li { width: auto; }
+  .listing .shelf a { grid-template-columns: 7.5rem minmax(0, 1fr); column-gap: 0.875rem; }
+  .listing .shelf a :global(.cover) { grid-row: 1 / 3; height: 5.25rem; aspect-ratio: auto; margin: 0; }
+  .listing .title { align-self: end; }
+  .listing .meta { align-self: start; }
+
   /* Difficulty: colour + 1/2/3 bars (never colour alone). Not the word-status colours, which mean "how well I know it". */
   .l1 { --lv: var(--lv1); }
   .l2 { --lv: var(--lv2); }
@@ -200,61 +238,8 @@ const left = leftText(cameFrom(Astro.request.headers.get('referer'), Astro.url.o
   .bars i { width: 3px; border-radius: 1px; background: currentColor; opacity: 0.25; }
   .bars i:nth-child(1) { height: 40%; } .bars i:nth-child(2) { height: 70%; } .bars i:nth-child(3) { height: 100%; }
   .l1 .bars i:nth-child(-n + 1), .l2 .bars i:nth-child(-n + 2), .l3 .bars i { opacity: 1; }
-  .levels { flex-wrap: wrap; overflow: visible; margin-inline: 0; padding-inline: 0; }
-  .levels button { display: inline-flex; align-items: center; gap: 0.35rem; }
-  .levels button[class] { color: var(--lv); }
-  .levels button[aria-pressed='true'][class] { background: var(--lv); color: var(--paper); }
-
-  .catpick { display: block; margin-bottom: 0.5rem; }
-  .catpick select {
-    width: 100%; min-height: 2.75rem; padding: 0.5rem 2.5rem 0.5rem 0.875rem; border: 1px solid var(--rule-strong); border-radius: var(--r);
-    background: var(--surface) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%23888' stroke-width='2'/%3E%3C/svg%3E") no-repeat right 0.875rem center;
-    color: var(--ink); font: 500 1rem/1.3 var(--font-display); appearance: none; -webkit-appearance: none; cursor: pointer;
-  }
-  .catpick select:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-  .chips { display: flex; gap: 0.4rem; overflow-x: auto; margin: 0 -1rem 0.75rem; padding: 0 1rem 0.25rem; scrollbar-width: none; }
-  .chips::-webkit-scrollbar { display: none; }
-  .chips button {
-    flex: none; min-height: 2.75rem; padding: 0.4rem 0.9375rem; border: 0; border-radius: 22px;
-    background: var(--paper-warm); color: var(--ink-soft); font: 500 0.9375rem/1 var(--font-display); cursor: pointer; white-space: nowrap;
-  }
-  .chips button[aria-pressed='true'] { background: var(--ink); color: var(--paper); }
-  .list li[hidden] { display: none; }
-
-  .done { display: inline-flex; align-items: center; gap: 0.2rem; color: var(--accent); font-weight: 600; }
 </style>
 
 <script>
-  import { brand } from '../brand/brand';
-
-  // Category and level filters (both apply), remembered on this device.
-  const pick: Record<'cat' | 'lvl', string> = { cat: '', lvl: '' };
-  const chips = [...document.querySelectorAll<HTMLButtonElement>('.levels button')];
-  const select = document.querySelector<HTMLSelectElement>('#cat');
-  function apply(key: 'cat' | 'lvl', value: string) {
-    if (key === 'cat') {
-      if (!select || ![...select.options].some((o) => o.value === value)) value = '';
-      if (select) select.value = value;
-    } else {
-      if (!chips.some((b) => b.dataset.lvl === value)) value = '';
-      chips.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.lvl === value)));
-    }
-    pick[key] = value;
-    document.querySelectorAll<HTMLElement>('.list li').forEach(
-      (li) => (li.hidden = (!!pick.cat && li.dataset.cat !== pick.cat) || (!!pick.lvl && li.dataset.lvl !== pick.lvl)),
-    );
-    try {
-      localStorage.setItem(`${brand.storagePrefix}.${key}`, value);
-    } catch {}
-  }
-  chips.forEach((b) => b.addEventListener('click', () => apply('lvl', b.dataset.lvl!)));
-  select?.addEventListener('change', () => apply('cat', select.value));
-  for (const key of ['cat', 'lvl'] as const) {
-    let saved = '';
-    try {
-      saved = localStorage.getItem(`${brand.storagePrefix}.${key}`) ?? '';
-    } catch {}
-    apply(key, saved);
-  }
+  import '../scripts/library.ts';
 </script>

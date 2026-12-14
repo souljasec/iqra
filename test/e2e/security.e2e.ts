@@ -402,6 +402,23 @@ describe('security', { concurrency: false }, () => {
     assert.ok(await shows(other), 'second, unlimited class adds everything');
   });
 
+  test('L1 the library: a row per topic, class and own texts in their own rows first', { skip: !up && 'dev server not running' }, async () => {
+    const c = await new Client().signup('Shelves');
+    const rows = async () => [...(await c.text('/')).matchAll(/class="shelf" data-topic="([^"]*)"/g)].map((m) => m[1]);
+    const before = await rows();
+    assert.ok(before.includes('Kids') && before.includes('World'), before.join());
+    assert.ok(!before.includes('__mine') && !before.includes('__class'));
+    await admin.req('/texts/edit', { form: { title: `Homework ${RUN}`, body: 'Read this.', action: 'save', visibility: 'classes', class: String(classA) } });
+    await c.req('/account?join', { form: { code: classCode } });
+    const own = Number(location(await c.req('/texts/edit', { form: { title: `Tết ${RUN}`, body: 'One two.', action: 'save' } })).split('/').pop());
+    assert.deepEqual((await rows()).slice(0, 2), ['__mine', '__class']);
+    const page = await c.text('/');
+    assert.equal(page.split(`href="/read/${own}"`).length, 2, 'every text once');
+    assert.match(page, new RegExp(`data-words="tet ${RUN}`, 'i'), 'found without accents');
+    await c.req(`/read/${own}`);
+    assert.match(await c.text('/'), new RegExp(`class="resume card" href="/read/${own}"`), 'opened: shown under "continue reading"');
+  });
+
   test('B1 linking a base word creates it at the same level; an empty parent unlinks', { skip: !up && 'dev server not running' }, async () => {
     const c = await new Client().signup('Linker');
     const go = `go${RUN}`; // never looked up before, so nobody's remembered meaning shows

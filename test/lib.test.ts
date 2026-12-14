@@ -809,3 +809,47 @@ test('flashcards: the term in its sentence, and its base word', () => {
   assert.equal(around('He left.', 'went'), null);
   assert.deepEqual([baseLine({ parent: 'go', parent_t: 'đi' }), baseLine({ parent: 'go', parent_t: null }), baseLine({ parent: '', parent_t: null })], ['→ go: đi', '→ go', '']);
 });
+
+import { CLASS, comesBack, fold, isList, MINE, minutes, OTHER, shelfOf, shelves, stays, step, unfinished } from '../src/lib/library.ts';
+
+const listed = (id: number, category: string, level = 1, owner_id: number | null = null, visibility = 'all') => ({ id, category, level, owner_id, visibility });
+
+test('library: the row of a text', () => {
+  assert.equal(shelfOf(listed(1, 'Kids', 1, 7, 'private'), 7), MINE);
+  assert.equal(shelfOf(listed(1, 'Kids', 1, 8), 7), 'Kids', "someone else's shared text");
+  assert.equal(shelfOf(listed(1, 'Kids', 1, null, 'classes'), 7), CLASS);
+  assert.equal(shelfOf(listed(1, ''), 7), OTHER);
+});
+
+test('library: own and class texts first, then easy topics, texts without a topic last', () => {
+  const rows = shelves([listed(9, ''), listed(8, 'World', 3), listed(7, 'Art', 1), listed(6, 'Art', 3), listed(5, 'Kids'), listed(4, 'World', 1), listed(3, 'Kids'), listed(2, '', 0, null, 'classes'), listed(1, 'Odd', 0), listed(0, 'x', 1, 7)], 7);
+  assert.deepEqual(rows.map((r) => r.key), [MINE, CLASS, 'Kids', 'Art', 'World', 'Odd', OTHER], 'the easiest topic first, then by name');
+  assert.deepEqual(rows[2].texts.map((x) => x.id), [5, 3], 'texts keep their order');
+  assert.deepEqual(shelves([], 7), []);
+  assert.deepEqual(shelves([listed(1, 'toString')], 7).map((r) => r.key), ['toString']);
+});
+
+test('library: continue reading, and the minutes', () => {
+  const at = (opened_at: number | null, finished_at: number | null = null) => ({ opened_at, finished_at });
+  assert.deepEqual(unfinished([at(null), at(5), at(9, 10), at(7)]), at(7));
+  assert.equal(unfinished([at(null), at(9, 10)]), undefined);
+  assert.deepEqual([0, 600, 6000].map(minutes), [1, 1, 10]);
+});
+
+test('library: search without capitals and accents, together with topic and level', () => {
+  assert.equal(fold('Tết Đến'), 'tet den');
+  assert.equal(fold(' <b>"It\'s"</b> '), 'b it s b', 'nothing left that HTML could read');
+  assert.equal(fold('أَنَا'), fold('انا'), 'Arabic with or without marks');
+  const card = { topic: 'Kids', level: '1', words: fold('Kids 34: Happy Tết! Kids') };
+  const pick = (find = '', topic = '', level = '') => ({ find, topic, level });
+  for (const yes of [pick(), pick('tet'), pick(' TẾT  happy '), pick('kid', 'Kids', '1')]) assert.ok(stays(card, yes), JSON.stringify(yes));
+  for (const no of [pick('tet moon'), pick('', 'World'), pick('', '', '2')]) assert.ok(!stays(card, no), JSON.stringify(no));
+  assert.deepEqual([pick(), pick('', '', '2'), pick('  '), pick('a'), pick('', 'Kids')].map(isList), [false, false, false, true, true]);
+});
+
+test('library: a list is one step deeper, and is kept when coming back', () => {
+  assert.deepEqual([step(false, true, false), step(true, true, true), step(false, false, false)], ['in', 'none', 'none']);
+  assert.deepEqual([step(true, false, true), step(true, false, false)], ['out', 'none'], 'never goes back past the library');
+  assert.deepEqual([comesBack(true, 'navigate'), comesBack(false, 'reload'), comesBack(false, 'back_forward')], [true, true, true]);
+  assert.deepEqual([comesBack(false, 'navigate'), comesBack(false)], [false, false]);
+});

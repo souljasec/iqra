@@ -1,6 +1,6 @@
 # Plan: reader, player and flashcards (2.2)
 
-Status: **choices confirmed 2026-12-14; steps 1 to 4 of 6 built.** Written 2026-12-14 from ten LingQ App Store screenshots and the code at 2.1.0.
+Status: **choices confirmed 2026-12-14; steps 1 to 5 of 6 built.** Written 2026-12-14 from ten LingQ App Store screenshots and the code at 2.1.0.
 
 **Goal:** the reader feels like a finished phone app on iPhone and Android: full screen, swipes that follow the finger, a player without gaps or jumps.
 
@@ -113,7 +113,7 @@ Each step is usable on its own and gets its own commit.
 | 2 | **Reader frame:** top bar, pages, `Aa`, new player bar, sentence mode | `read/[id].astro`, `layouts/App.astro`, new `lib/pages.ts`, `scripts/pages.ts` |
 | 3 | **Word bubble and panel** | `scripts/reader.ts` (split up; 659 lines today), new `lib/gesture.ts`, `scripts/drag.ts` |
 | 4 | **Flashcards** | `review.astro`, new `scripts/review.ts` |
-| 5 | **Library:** search, topic chips, sideways rows with "All" | `index.astro` |
+| 5 | **Library:** search, topic chips, sideways rows with "All" | `index.astro`, new `lib/library.ts`, `scripts/library.ts` |
 | 6 | Guide, screenshots, release 2.2.0 | `docs/`, `README.md` |
 
 No database change and no new packages. New wording in Vietnamese, English and Indonesian.
