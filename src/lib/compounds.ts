@@ -18,7 +18,11 @@ thể thao, bóng đá, âm nhạc, bài hát, câu chuyện, quyển sách, ti�
 xin chào, cảm ơn, xin lỗi, tạm biệt, vui vẻ, hạnh phúc, xinh đẹp, thông minh, chăm chỉ, nổi tiếng, quan trọng,
 khó khăn, dễ dàng, mệt mỏi, khỏe mạnh, sức khỏe, yên tĩnh, đông đúc, bắt đầu, kết thúc, giúp đỡ, gặp gỡ, nói chuyện,
 suy nghĩ, hy vọng, thỉnh thoảng, thường xuyên, luôn luôn, bao giờ, bao nhiêu, tại sao, vì sao, như thế nào, ở đâu,
-bởi vì, cho nên, nhưng mà, tuy nhiên, ví dụ, việt nam, hà nội, sài gòn, đà nẵng
+bởi vì, cho nên, nhưng mà, tuy nhiên, ví dụ, việt nam, hà nội, sài gòn, đà nẵng,
+căn hộ, cửa sổ, màn hình, danh sách, cuộc họp, bài tập, câu hỏi, công thức, kế hoạch, vấn đề, đồng nghiệp, quản lý,
+em bé, cậu bé, cô gái, cháu trai, cháu gái, xe tải, cà chua, xanh dương, xanh lá, điện tử, miễn phí, hồi hộp, buồn cười,
+cuối cùng, đầu tiên, bên cạnh, phía sau, phần lớn, có thể, có lẽ, vì vậy, sau đó, cùng nhau, gần như, đồng ý,
+quyết định, kiểm tra, trả lời, thay đổi, chia sẻ, mỉm cười, cảm thấy, nhận ra, xảy ra, đi bộ
 `;
 const NONE: ReadonlySet<string> = new Set();
 const COMPOUNDS: Partial<Record<Learn, ReadonlySet<string>>> = { vi: new Set(VI.split(',').map((w) => w.trim())) };

@@ -119,8 +119,9 @@ Starter texts ship as migrations, are original, and are shared under the same op
 | World | 15 (North Vietnam 1–7, Bác Hồ, Different Cultures, Russia 1–4, Japan, Brazil) | Elementary–intermediate | Original (`scripts/seed_texts.py`, `scripts/more_texts.py`); the old *Vietnam* category was merged into *World* |
 | Art, Sport, Politics | 6 / 7 / 4 | Beginner–intermediate | Original (`scripts/more_texts.py`). Politics is neutral and international (rules, government, UN, ASEAN) |
 | Travel, Daily Life, Jobs, Science, Tech, Food, People, Legends | 5 each | 2 beginner, 2 elementary, 1 intermediate | Original (`scripts/interest_texts.py`). Legends: Aesop and Vietnamese folk legends retold |
+| Everyday Stories | 60 in each of the 12 languages: a short story, the same story told by someone else, then questions with answers. Built from the most common words; every language has the same story on the same line | 20 beginner, 20 elementary, 20 intermediate | Original, written and proofread with AI, not yet read by native speakers: corrections are welcome (`migrations/0023`–`0034`) |
 
-All starter texts use only *to be*, present simple, past simple and future simple (*will*). Facts were written from memory: check dates before relying on them.
+The other starter texts use only *to be*, present simple, past simple and future simple (*will*). Facts were written from memory: check dates before relying on them.
 
 ## Known gaps / next
 

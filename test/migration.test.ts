@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
+import { LEARN } from '../src/lib/languages.ts';
 
 const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
 const files = readdirSync(new URL('../migrations', import.meta.url)).filter((f) => f.endsWith('.sql')).sort();
@@ -81,4 +82,23 @@ test('going back to 1.5: English words from 2.0 return to the old table, other l
   assert.deepEqual(rows(db, 'saved_words'), want);
   assert.deepEqual(english(db), want, 'and the new table is unchanged');
   assert.equal(db.prepare("SELECT count(*) AS n FROM words WHERE lang = 'id'").get()!.n, 1);
+});
+
+test('Everyday Stories: the same 60 in every language, line for line, story 1 first', () => {
+  const db = new DatabaseSync(':memory:');
+  for (const f of files) db.exec(read(`migrations/${f}`));
+  const stories = (lang: string) =>
+    db.prepare("SELECT title, body, level FROM texts WHERE category = 'Everyday Stories' AND lang = ? ORDER BY id DESC").all(lang) as { title: string; body: string; level: number }[];
+  const shape = (body: string) => body.split('\n').map((line) => (line.trim() ? 'x' : '-')).join('');
+  const english = stories('en');
+  for (const lang of LEARN) {
+    const list = stories(lang);
+    assert.equal(list.length, 60, lang);
+    list.forEach((s, i) => {
+      assert.ok(s.title.startsWith(`${i + 1}. `), `${lang} ${s.title}`);
+      assert.equal(shape(s.body), shape(english[i].body), `${lang} ${s.title}`);
+      assert.equal(s.level, Math.floor(i / 20) + 1);
+      assert.equal(s.body, s.body.normalize('NFC'), `${lang} ${s.title}`);
+    });
+  }
 });
