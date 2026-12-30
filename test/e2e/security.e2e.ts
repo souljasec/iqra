@@ -635,6 +635,36 @@ describe('security', { concurrency: false }, () => {
     }
   });
 
+  test('L1b the page of a recording delivers its word times, only when they fit the text', { skip: !up && 'dev server not running' }, async () => {
+    const c = await new Client().signup('Listener');
+    const made = await c.req('/texts/edit', { form: { title: `Words ${RUN}`, body: 'One two.\nThree.', lang: 'en', visibility: 'private' } });
+    const path = location(made);
+    const id = Number(path.split('/').pop());
+    const player = async () => JSON.parse((await c.text(path)).match(/id="player" data-config="([^"]*)"/)![1].replaceAll('&quot;', '"').replaceAll('&#34;', '"'));
+    assert.deepEqual((await player()).words, [], 'no recording');
+    sql(`UPDATE texts SET audio = '/audio/missing.mp3', cues = '[0,2]' WHERE id = ${id}`);
+    assert.deepEqual([(await player()).cues, (await player()).words], [[0, 2], []], 'as before without word times');
+    sql(`UPDATE texts SET words = '[[0,0,4,0.5],[0,2]]' WHERE id = ${id}`);
+    assert.deepEqual((await player()).words, [[0, 0, 4, 0.5], [0, 2]]);
+    const save = (title: string, body: string) => c.req(`/texts/edit?id=${id}`, { form: { title, body, lang: 'en', visibility: 'private' } });
+    await save('New title', 'One two.\nThree.');
+    assert.equal((await player()).words.length, 2, 'the same words: kept');
+    await save('New title', 'Two one.\nThree.');
+    assert.deepEqual([(await player()).cues, (await player()).words], [[0, 2], []], 'other words: gone, the lines stay');
+    sql(`UPDATE texts SET words = '[[0,0]]' WHERE id = ${id}`);
+    assert.deepEqual((await player()).words, [], 'made for another number of lines');
+  });
+
+  test('M1 the page delivers the record buttons hidden, for the script to show where recording works', { skip: !up && 'dev server not running' }, async () => {
+    const c = await new Client().signup('Speaker');
+    const made = await c.req('/texts/edit', { form: { title: `Speak ${RUN}`, body: 'One two.', lang: 'en', visibility: 'private' } });
+    const page = await c.text(location(made));
+    const box = page.slice(page.indexOf('id="line-box"'), page.indexOf('id="player"'));
+    assert.match(box, /<button id="rec"[^>]* hidden[\s>]/);
+    assert.match(box, /<button id="hear"[^>]* hidden[\s>]/);
+    assert.match(box, /id="shadow-status"[^>]*role="status"/);
+  });
+
   test('T1 the reader changes the theme of one account, and only to a known one', { skip: !up && 'dev server not running' }, async () => {
     const c = await new Client().signup('Painter');
     const other = await new Client().signup('Neighbour');

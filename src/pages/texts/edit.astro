@@ -85,8 +85,9 @@ if (Astro.request.method === 'POST') {
     const known = existing?.id ?? null;
     const [written] = await env.DB.batch<{ id: number }>([
       existing
-        ? env.DB.prepare('UPDATE texts SET title = ?, body = ?, visibility = ?, owner_id = ?, category = ?, level = ?, lang = ?, updated_at = unixepoch() WHERE id = ? RETURNING id')
-            .bind(v.title, v.body, v.visibility, owner, v.category, v.level, v.lang, existing.id)
+        ? // The word times of a recording fit only the words they were made for.
+          env.DB.prepare("UPDATE texts SET words = CASE WHEN body = ? THEN words ELSE '' END, title = ?, body = ?, visibility = ?, owner_id = ?, category = ?, level = ?, lang = ?, updated_at = unixepoch() WHERE id = ? RETURNING id")
+            .bind(v.body, v.title, v.body, v.visibility, owner, v.category, v.level, v.lang, existing.id)
         : env.DB.prepare('INSERT INTO texts (title, body, visibility, owner_id, category, level, lang) VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING id')
             .bind(v.title, v.body, v.visibility, owner, v.category, v.level, v.lang),
       env.DB.prepare(`DELETE FROM text_classes WHERE text_id = ${id}`).bind(known),

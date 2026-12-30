@@ -85,6 +85,12 @@ body:has(#reader) { --tabs-h: 0px; --rail: 0px; padding-left: 0; }
 .one #text { font-size: calc(var(--read-size, 1.25rem) * var(--zoom, 1) * 1.35); text-align: center; }
 .one #text p { margin: 0; }
 .one #line-box { display: grid; justify-items: center; gap: 0.75rem; text-align: center; }
+#line-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.5rem; }
+#rec .on, #rec[data-on] .off { display: none; }
+#rec[data-on] .on { display: inline; }
+#rec[data-on] { background: var(--vermillion); border-color: var(--vermillion); color: var(--paper); }
+#shadow-status { margin: 0; }
+#shadow-status:empty { position: absolute; } /* takes no room, and is still announced */
 #line-tr { min-height: 1.5em; margin: 0; font-size: 1.1875rem; line-height: 1.5; color: var(--ink-soft); }
 
 /* Player */

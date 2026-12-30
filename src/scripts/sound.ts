@@ -1,6 +1,6 @@
 // The two things that can read a text aloud, behind one set of controls: the device's own voice and
 // a recording. Neither knows the page; they report lines and words by number to scripts/player.ts.
-import { heard, lineAt, lineStep, resumeAt, toQueue } from '../lib/player.ts';
+import { heard, lineAt, lineStep, resumeAt, toQueue, wordAt } from '../lib/player.ts';
 import type { Learn } from '../lib/languages.ts';
 import { utterance } from './voice.ts';
 
@@ -17,7 +17,7 @@ export type Sound = {
 
 export type Reports = {
   line(i: number): void;
-  /** The character of the line being spoken (voices that report words only). */
+  /** The character of the line being spoken, or -1 for none (recordings with word times). */
   word(char: number): void;
   /** Recordings only: how far through the whole, and through the current line (0 to 1). */
   progress(whole: number, line: number): void;
@@ -108,17 +108,20 @@ export class DeviceVoice implements Sound {
   }
 }
 
-/** A recording, with the moment each line starts. */
+/** A recording, with the moment each line starts and, for some, each word. */
 export class Recording implements Sound {
   private audio = new Audio();
   private at = 0;
   private one = false;
   private used = false;
+  private said = -1; // the word that is marked; -1 also whenever the page has just unmarked
   private cues: number[];
+  private words: number[][];
   private tell: Reports;
 
-  constructor(src: string, cues: number[], tell: Reports) {
+  constructor(src: string, cues: number[], words: number[][], tell: Reports) {
     this.cues = cues;
+    this.words = words;
     this.tell = tell;
     this.audio.preload = 'metadata'; // its length; the file itself is fetched below, once
     this.audio.src = src;
@@ -134,6 +137,7 @@ export class Recording implements Sound {
     this.used = true;
     this.one = one;
     this.at = i;
+    this.said = -1;
     const from = resumeAt(this.cues, i, audio.ended ? Infinity : audio.currentTime);
     if (from !== audio.currentTime) audio.currentTime = from;
     audio.play().catch(() => this.paused());
@@ -145,6 +149,7 @@ export class Recording implements Sound {
 
   choose(i: number) {
     this.at = i;
+    this.said = -1;
     this.audio.currentTime = this.cues[i] ?? 0;
   }
 
@@ -157,6 +162,7 @@ export class Recording implements Sound {
     if (!this.audio.duration) return;
     this.audio.currentTime = part * this.audio.duration;
     this.at = lineAt(this.cues, this.audio.currentTime);
+    this.said = -1;
     this.tell.line(this.at);
   }
 
@@ -182,10 +188,22 @@ export class Recording implements Sound {
     if (line === null) {
       this.audio.pause();
       this.tell.ended();
-    } else if (line !== this.at) {
+      return;
+    }
+    if (line !== this.at) {
       this.at = line;
+      this.said = -1;
       this.tell.line(line);
     }
+    this.sayWord();
+  }
+
+  /** Tells the word only when it changes. */
+  private sayWord() {
+    const char = wordAt(this.words[this.at] ?? [], this.audio.currentTime);
+    if (char === this.said) return;
+    this.said = char;
+    this.tell.word(char);
   }
 
   private report() {
@@ -195,6 +213,7 @@ export class Recording implements Sound {
 
   /** Also a phone call, unplugged headphones or another app. Already playing again, or at the end: not this. */
   private paused() {
+    this.said = -1;
     if (this.audio.paused && !this.audio.ended) this.tell.stopped();
   }
 }

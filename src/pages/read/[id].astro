@@ -6,7 +6,7 @@ import Levels from '../../components/Levels.astro';
 import { brand } from '../../brand/brand';
 import { getProgress, getText, markOpened, termsFor } from '../../lib/texts.ts';
 import { canEdit } from '../../lib/text-policy.ts';
-import { parseCues } from '../../lib/player.ts';
+import { parseCues, parseWords } from '../../lib/player.ts';
 import { today } from '../../lib/xp.ts';
 import { compoundsOf } from '../../lib/compounds.ts';
 import { language, meaningLang } from '../../lib/languages.ts';
@@ -24,6 +24,7 @@ await markOpened(user, text.id);
 const cues = parseCues(text.cues);
 const audio = cues.length ? text.audio : '';
 const paras = parse(text.body, text.lang);
+const times = audio ? parseWords(text.words, paras.length) : [];
 const [terms, progress, day] = await Promise.all([termsFor(user, text.lang, wordsOf(paras)), getProgress(user, text.id), today(user)]);
 const finished = !!progress?.finished_at;
 const meaning = meaningLang(text.lang, user.meaning);
@@ -132,13 +133,28 @@ const config = {
       </div>
 
       <div id="line-box" dir="ltr">
-        <button id="line-translate" class="btn secondary small">{t('player.translate')}</button>
+        <div id="line-actions">
+          <button id="line-translate" class="btn secondary small">{t('player.translate')}</button>
+          <button id="rec" type="button" class="btn secondary small" hidden data-record={t('shadow.record')} data-stop={t('shadow.stop')}><span class="off"><Icon name="mic" size={18} /></span><span class="on"><Icon name="stop" size={18} /></span><span class="lbl">{t('shadow.record')}</span></button>
+          <button id="hear" type="button" class="btn secondary small" hidden><Icon name="speaker" size={18} />{t('shadow.hear')}</button>
+        </div>
+        <p
+          id="shadow-status"
+          class="hint"
+          role="status"
+          data-asking={t('shadow.asking')}
+          data-recording={t('shadow.recording')}
+          data-ready={t('shadow.ready')}
+          data-original={t('shadow.original')}
+          data-own={t('shadow.own')}
+          data-no-mic={t('shadow.noMic')}
+        ></p>
         <p id="line-tr" lang={meaning} dir="auto" aria-live="polite"></p>
         <span id="line" class="hint"></span>
       </div>
     </div>
 
-    <div id="player" data-config={JSON.stringify({ lang: text.lang, rate: user.speech_rate, audio, cues })}>
+    <div id="player" data-config={JSON.stringify({ lang: text.lang, rate: user.speech_rate, audio, cues, words: times })}>
       <input id="seek" class="line" type="range" min="0" max="1" step="any" value="0" disabled={!audio} aria-label={t('player.seek')} aria-hidden={!audio} />
       <button id="mode" class="ctl" aria-pressed="false" aria-label={t('player.mode')} title={t('player.mode')}><Icon name="line" /></button>
       <button id="prev" class="ctl" aria-label={t('player.prev')}><Icon name="back" size={26} /></button>

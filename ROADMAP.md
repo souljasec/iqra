@@ -6,6 +6,14 @@ What comes next, in order. Small fixes and the items in "Known gaps" in [docs/de
 
 2.2 brought the new reader, player, flashcards and library ([what was built](docs/version-2/READER-PLAN.md)). Still open from [docs/version-2/PLAN.md](docs/version-2/PLAN.md): word notes, a word list for a text, "% new words" on the library's cards, a statistics page, reverse flashcards, an easy-reading font, printing, and sharing to the app on Android.
 
+### In progress: 2.3, speaking
+
+Better sync of recordings with their text, word-by-word highlighting, shadowing, and reading a sentence aloud with a speech model on the student's own phone (only if it passes a test on real phones). Highlighting and shadowing are built, not released: [the plan](docs/version-2/SPEAKING-PLAN.md).
+
+### In progress: a voice for Everyday Stories
+
+The 60 stories are in all 12 languages. English gets an AI voice first; the other languages follow once native speakers have read them: [the plan](docs/version-2/STORIES-PLAN.md).
+
 ## 2. More languages
 
 A student picks the language they are learning, and texts, words, flashcards and games are kept per language. XP, the daily goal, the streak and the leaderboard are shared. To add a language: an entry in `src/lib/languages.ts` (letters, abbreviations, voices, Tatoeba code), its name (`lang.xx`) in each dictionary in `src/lib/i18n.ts`, unit tests, and its texts.

@@ -102,3 +102,42 @@ test('Everyday Stories: the same 60 in every language, line for line, story 1 fi
     });
   }
 });
+
+test('Everyday Stories: each part is announced, and a story that a school has edited stays as it is', () => {
+  const db = new DatabaseSync(':memory:');
+  const announce = files.filter((f) => f.includes('_story_announcements_'));
+  assert.equal(announce.length, LEARN.length);
+  for (const f of files.filter((f) => f < announce[0])) db.exec(read(`migrations/${f}`));
+  const one = (n: number) => db.prepare("SELECT body FROM texts WHERE category = 'Everyday Stories' AND lang = 'en' AND title LIKE ?").get(`${n}. %`)!.body as string;
+  const bodies = () => db.prepare("SELECT lang, title, body FROM texts WHERE category = 'Everyday Stories' ORDER BY id").all() as { lang: string; title: string; body: string }[];
+  db.exec("UPDATE texts SET body = 'Edited. ' || body WHERE category = 'Everyday Stories' AND lang = 'en' AND title LIKE '2. %'");
+  const [edited, before] = [one(2), bodies()];
+  for (const f of announce) db.exec(read(`migrations/${f}`));
+  assert.equal(one(2), edited);
+  assert.match(one(1), /^This is a story about Lena .*\nLena has [^]*\n\nNow the same story, told by Leo\.\nI have [^]*\n\nNow some questions about the story\. .*\nDoes Lena /);
+  bodies().forEach((s, i) => {
+    if (s.lang === 'en' && s.title.startsWith('2. ')) return;
+    const parts = s.body.split('\n\n').map((p) => p.split('\n'));
+    assert.equal(parts.length, 3, `${s.lang} ${s.title}`);
+    const rest = parts.map((p) => p.slice(1).join('\n')).join('\n\n');
+    assert.equal(rest, before[i].body.replace('Я порадив йому', 'Я порадила йому'), `${s.lang} ${s.title}: nothing else changed`);
+  });
+});
+
+test('Everyday Stories: the corrections change six stories only, and not a line that a school has rewritten', () => {
+  const db = new DatabaseSync(':memory:');
+  const fix = files.find((f) => f.endsWith('_story_corrections.sql'))!;
+  for (const f of files.filter((f) => f < fix)) db.exec(read(`migrations/${f}`));
+  const bodies = () => db.prepare("SELECT lang, title, body, words FROM texts WHERE category = 'Everyday Stories' ORDER BY id").all() as { lang: string; title: string; body: string; words: string }[];
+  db.exec("UPDATE texts SET words = '[[0,1]]' WHERE category = 'Everyday Stories'");
+  db.exec("UPDATE texts SET body = replace(body, 'He arrived with dirty clothes and', 'He came with') WHERE lang = 'en' AND title LIKE '24. %'");
+  const before = bodies();
+  db.exec(read(`migrations/${fix}`));
+  const changed = new Set<string>();
+  bodies().forEach((s, i) => {
+    assert.equal(s.words, s.body === before[i].body ? '[[0,1]]' : '', `${s.lang} ${s.title}: old word times go with the old text`);
+    if (s.body !== before[i].body) changed.add(`${s.lang} ${s.title.split('.')[0]}`);
+  });
+  for (const lang of LEARN) for (const n of [8, 24, 37, 47, 54]) assert.equal(changed.has(`${lang} ${n}`), !(lang === 'en' && n === 24), `${lang} ${n}`);
+  assert.ok([...changed].every((x) => [8, 14, 24, 37, 47, 54].includes(Number(x.split(' ')[1]))));
+});

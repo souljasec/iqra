@@ -232,7 +232,7 @@ As in `LingQ-deep-dive.md`, 4.1 and 4.2: `src/lib/player.ts` (pure, tested) hold
 | **2.2** | "What do you like to read?" and daily goal after sign-up; reverse flashcards and cards per review; page mode for long texts; easy-reading font; printing; share to the app on Android |
 | **Later** | menus in Arabic; more languages (`ROADMAP.md`); real recordings; browser extension |
 
-Not planned: forum, tutor marketplace, payments, AI chat, speaking exercise.
+Not planned: forum, tutor marketplace, payments, AI chat. Speaking was on this list too; since 2026-12-29 it has its own plan for later, `SPEAKING-PLAN.md`.
 
 ## 6. Checks and release
 

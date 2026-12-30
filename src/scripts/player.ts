@@ -8,6 +8,7 @@ import type { Learn } from '../lib/languages.ts';
 import { keepAwake, lockScreen } from './device.ts';
 import { drag } from './drag.ts';
 import { calm, here, layOut, reveal, sentences, setPlace } from './pages.ts';
+import { Shadowing } from './shadow.ts';
 import { DeviceVoice, Recording, type Reports, type Sound } from './sound.ts';
 import { recall, remember } from './store.ts';
 import { hasVoice } from './voice.ts';
@@ -16,7 +17,7 @@ const $ = (id: string) => document.getElementById(id)!;
 const bar = $('player');
 const reader = $('reader');
 const seek = $('seek') as HTMLInputElement;
-const { lang, rate, audio: src, cues } = JSON.parse(bar.dataset.config!) as { lang: Learn; rate: number; audio: string; cues: number[] };
+const { lang, rate, audio: src, cues, words: times } = JSON.parse(bar.dataset.config!) as { lang: Learn; rate: number; audio: string; cues: number[]; words: number[][] };
 // A recording is timed by the body's lines, which are the paragraphs on screen.
 const units = [...document.querySelectorAll<HTMLElement>(src ? '#text p' : '#text .s')];
 let at = 0;
@@ -29,7 +30,9 @@ let following = true; // until the reader moves the text themselves
 // ---- what is shown ---------------------------------------------------------
 
 function show(i: number) {
-  at = Math.max(0, Math.min(units.length - 1, i));
+  const next = Math.max(0, Math.min(units.length - 1, i));
+  if (next !== at) shadow.drop(); // a recording belongs to its line
+  at = next;
   units.forEach((u, n) => u.classList.toggle('current', n === at));
   // A sentence is inside a paragraph: hide the paragraphs without the current one too.
   document.querySelectorAll('#text p').forEach((p) => p.classList.toggle('has-current', p === units[at] || p.contains(units[at])));
@@ -63,7 +66,7 @@ const unmark = () => document.querySelectorAll('#text .now').forEach((w) => w.cl
 /** What the voice is given for a line: the same length as its text from the first letter on, so positions match. */
 const spoken = (u: HTMLElement) => u.textContent!.trim().replace(/\s/g, ' ');
 
-/** Marks the word being spoken; `char` counts from the line's first letter. */
+/** Marks the word being spoken; `char` counts from the line's first letter, -1 marks none. */
 function markWord(char: number) {
   const unit = units[at];
   const words = [...unit.querySelectorAll<HTMLElement>('.w')];
@@ -99,16 +102,22 @@ const reports: Reports = {
   progress(whole, line) {
     showSeek(whole);
     // A long line can run onto the next page: go with the word that is probably being said.
+    // With word times, markWord goes with the real one.
+    if (times[at]?.length) return;
     const words = units[at].querySelectorAll('.w');
     follow(words[Math.floor(line * (words.length - 1))]);
   },
-  stopped: () => setPlaying(false),
+  stopped() {
+    setPlaying(false);
+    shadow.lineStopped();
+  },
   ended() {
     heardAll = !one && at === units.length - 1;
     setPlaying(false);
+    shadow.lineEnded();
   },
 };
-const sound: Sound = src ? new Recording(src, cues, reports) : new DeviceVoice(units.map(spoken), lang, rate, reports);
+const sound: Sound = src ? new Recording(src, cues, times, reports) : new DeviceVoice(units.map(spoken), lang, rate, reports);
 
 /** A short message above the player. */
 export function note(text: string) {
@@ -131,6 +140,7 @@ function start() {
 }
 
 function play() {
+  shadow.halt(); // recording stops first
   if (!canPlay()) return;
   const from = playFrom(lineNow(), heardAll, one);
   if (from !== at) show(from); // the same line keeps its translation
@@ -140,8 +150,20 @@ function play() {
   sound.play(at, one);
 }
 
+/** The current line once, from its first word, to compare with the student's voice. */
+function playLine() {
+  if (!canPlay()) return false;
+  start();
+  setPlaying(true);
+  sound.choose(at);
+  sound.play(at, true);
+  return true;
+}
+const shadow = new Shadowing({ stop: () => pause(), play: playLine });
+
 /** Looking up a word must not be drowned out: the reader calls this before it speaks. */
 export function pause() {
+  shadow.halt();
   if (!playing) return;
   sound.pause();
   setPlaying(false);
@@ -190,6 +212,7 @@ seek.addEventListener('input', () => {
 });
 $('mode').addEventListener('click', () => {
   pause();
+  shadow.drop();
   leave();
   one = !one;
   $('mode').setAttribute('aria-pressed', String(one));

@@ -10,6 +10,28 @@ export function parseCues(json: string): number[] {
   }
 }
 
+const isEntry = (e: unknown): e is number[] => Array.isArray(e) && e.length % 2 === 0 && e.every((n) => typeof n === 'number');
+
+/**
+ * A recording's word times from the database, one entry per line: [char, second, char, second, ...].
+ * None when missing, damaged or made for another number of lines.
+ */
+export function parseWords(json: string, lines: number): number[][] {
+  try {
+    const v = JSON.parse(json);
+    return Array.isArray(v) && v.length === lines && v.every(isEntry) ? v : [];
+  } catch {
+    return [];
+  }
+}
+
+/** The character of the line at which the word being said starts, or -1 when none is to be marked. */
+export function wordAt(entry: number[], time: number): number {
+  let char = -1;
+  for (let i = 0; i < entry.length && entry[i + 1] <= time + 0.05; i += 2) char = entry[i];
+  return char;
+}
+
 /** The line being heard: the last one that has started (the first one before that). */
 export const lineAt = (cues: number[], time: number) => Math.max(0, cues.filter((c) => c <= time + 0.05).length - 1);
 

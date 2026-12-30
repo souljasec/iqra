@@ -4,7 +4,7 @@ import { chunks, meaningSql, missingParents, statusSql, toTerm, type Term, type 
 
 const S = statusSql();
 
-export type TextRow = { id: number; title: string; body: string; owner_id: number | null; visibility: string; category: string; level: number; lang: Learn; audio: string; cues: string };
+export type TextRow = { id: number; title: string; body: string; owner_id: number | null; visibility: string; category: string; level: number; lang: Learn; audio: string; cues: string; words: string };
 
 /**
  * The one visibility rule. A user may read a text if it is for everyone, linked to one of

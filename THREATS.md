@@ -102,6 +102,12 @@ Status: ✅ mitigated and tested · ⚠️ accepted risk (documented) · 🔧 fi
 | D4 | Free-plan quota exhausted (100k requests/day) | ~500 active students/day of headroom; upgrade to $5 plan | load test in `docs/hosting.md` | ⚠️ |
 | D5 | Login CPU above the free plan's 10 ms | Tolerated today; $5 plan if "exceeded resources" errors appear | — | ⚠️ |
 
+### Microphone
+
+| ID | Threat | Control | Test | Status |
+|---|---|---|---|---|
+| M1 | A student's voice (often a child's) is recorded unnoticed, kept, or leaves the phone | The microphone is asked for only on a tap on "Record yourself", released as soon as recording stops (at most 30 s, also when the app is hidden). The recording stays in the page's memory: never uploaded, stored or logged, and discarded on another line, leaving sentence mode or closing the page (`src/scripts/shadow.ts`) | unit: shadowing; M1 (button hidden until usable); the rest by hand | ✅ |
+
 ### Third parties and operations
 
 | ID | Threat | Control | Status |
