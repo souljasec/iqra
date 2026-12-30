@@ -4,12 +4,13 @@ import Cover from '../../components/Cover.astro';
 import Icon from '../../components/Icon.astro';
 import Levels from '../../components/Levels.astro';
 import { brand } from '../../brand/brand';
-import { getProgress, getText, markOpened, termsFor } from '../../lib/texts.ts';
+import { getProgress, getText, markOpened, sameStory, termsFor } from '../../lib/texts.ts';
 import { canEdit } from '../../lib/text-policy.ts';
 import { parseCues, parseWords } from '../../lib/player.ts';
 import { today } from '../../lib/xp.ts';
 import { compoundsOf } from '../../lib/compounds.ts';
 import { language, meaningLang } from '../../lib/languages.ts';
+import { storyLines } from '../../lib/stories.ts';
 import { findPhrases, keyOf, parse, termOf, wordsOf, type Token } from '../../lib/tokenize.ts';
 import { statusClass } from '../../lib/terms.ts';
 import { THEMES } from '../../lib/prefs.ts';
@@ -25,9 +26,9 @@ const cues = parseCues(text.cues);
 const audio = cues.length ? text.audio : '';
 const paras = parse(text.body, text.lang);
 const times = audio ? parseWords(text.words, paras.length) : [];
-const [terms, progress, day] = await Promise.all([termsFor(user, text.lang, wordsOf(paras)), getProgress(user, text.id), today(user)]);
-const finished = !!progress?.finished_at;
 const meaning = meaningLang(text.lang, user.meaning);
+const [terms, progress, day, story] = await Promise.all([termsFor(user, text.lang, wordsOf(paras)), getProgress(user, text.id), today(user), sameStory(text, meaning)]);
+const finished = !!progress?.finished_at;
 // Saved phrases, and the language's multi-part words (saved or not), are shown and tapped as one.
 const phrases = new Set([...compoundsOf(text.lang), ...Object.keys(terms).filter((k) => k.includes(' '))]);
 
@@ -56,6 +57,7 @@ const config = {
   lang: text.lang,
   meaning,
   terms,
+  lines: storyLines(text, story),
   i18n: {
     failed: t('read.failed'),
     saveFailed: t('settings.failed'),
@@ -96,12 +98,12 @@ const config = {
           </div>
         </div>
 
-        <article id="text" lang={text.lang} dir="auto">
+        <article id="text" class:list={{ rows: !audio }} lang={text.lang} dir="auto">
     {
       paras.map((para) => (
         <p>
           {para.map((sentence) => (
-            <span class="s">
+            <span class="row"><span class="s">
               {items(sentence).map((it) =>
                 'tok' in it ? (
                   it.tok.word ? <span class:list={['w', cls(keyOf(it.tok.w))]}>{it.tok.w}</span> : it.tok.w
@@ -111,7 +113,7 @@ const config = {
                   </span>
                 ),
               )}
-            </span>
+            </span></span>
           ))}
         </p>
       ))

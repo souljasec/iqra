@@ -1,5 +1,6 @@
 import { env } from 'cloudflare:workers';
 import { meaningLang, type Learn } from './languages.ts';
+import { STORIES, storyNumber } from './stories.ts';
 import { chunks, meaningSql, missingParents, statusSql, toTerm, type Term, type TermRow } from './terms.ts';
 
 const S = statusSql();
@@ -52,6 +53,15 @@ export async function getText(user: User, id: number) {
   return env.DB.prepare(`SELECT t.* FROM texts t WHERE t.id = ?3 AND ${VISIBLE}`)
     .bind(user.role, user.id, id)
     .first<TextRow>();
+}
+
+/** The same Everyday Story in another language, or null. */
+export async function sameStory(text: TextRow, lang: Learn) {
+  const n = storyNumber(text.title, text.category);
+  if (!n) return null;
+  return env.DB.prepare('SELECT title, body, category, lang FROM texts WHERE lang = ? AND category = ? AND owner_id IS NULL AND title LIKE ? LIMIT 1')
+    .bind(lang, STORIES, `${n}. %`)
+    .first<Pick<TextRow, 'title' | 'body' | 'category' | 'lang'>>();
 }
 
 export async function markOpened(user: User, textId: number) {

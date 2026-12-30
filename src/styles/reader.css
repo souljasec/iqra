@@ -41,6 +41,11 @@ body:has(#reader) { --tabs-h: 0px; --rail: 0px; padding-left: 0; }
   -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
 }
 #text p { margin: 0 0 1.1em; orphans: 1; widows: 1; }
+/* Each sentence starts a line of its own, so there is always empty space beside it to tap. Not with a
+   recording: that is timed by whole paragraphs, and what is played and underlined as one looks like one.
+   .s itself stays inline: its boxes must end where its words do (beside.ts). */
+.rows .row { display: block; }
+.rows .row:not(:last-child) { margin-bottom: 0.25em; }
 .w, .mw { border-radius: 6px; cursor: pointer; transition: background-color 0.3s; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
 .w { padding: 0.13em 0.05em; margin: 0 -0.05em; }
 .mw { padding: 0.13em 0.05em; margin: 0 -0.05em; }
@@ -55,6 +60,9 @@ body:has(#reader) { --tabs-h: 0px; --rail: 0px; padding-left: 0; }
 .w.start { outline: 2px dashed var(--accent); }
 /* The line being heard is underlined: a background would disappear behind the words' own colours. */
 #reader.heard:not(.one) .current { text-decoration: underline 2px color-mix(in srgb, var(--accent) 60%, transparent); text-underline-offset: 0.42em; text-decoration-skip-ink: none; }
+/* The sentence a click or a finger beside the text would play from. */
+#reader:not(.one) .aim:not(.current), #reader:not(.one, .heard) .aim { text-decoration: underline 2px color-mix(in srgb, var(--accent) 30%, transparent); text-underline-offset: 0.42em; text-decoration-skip-ink: none; }
+.aiming { cursor: pointer; }
 #text .w.now { background: var(--saffron); color: var(--on-saffron); }
 
 /* Pages: the text runs on in columns as wide as the screen, and a snap point per page stops the swipe. */
@@ -83,9 +91,11 @@ body:has(#reader) { --tabs-h: 0px; --rail: 0px; padding-left: 0; }
 .one .ttl, .one #finish-page, .one #snaps, .one #text p:not(.has-current), .one .s:not(.current) { display: none; }
 .one p.current .s { display: inline; }
 .one #text { font-size: calc(var(--read-size, 1.25rem) * var(--zoom, 1) * 1.35); text-align: center; }
-.one #text p { margin: 0; }
+.one #text p, .one .rows .row { margin: 0; }
 .one #line-box { display: grid; justify-items: center; gap: 0.75rem; text-align: center; }
-#line-tr { min-height: 1.5em; margin: 0; font-size: 1.1875rem; line-height: 1.5; color: var(--ink-soft); }
+#line-translate { min-height: 2.75rem; }
+#line-tr:empty { display: none; }
+#line-tr { min-height: 2.75rem; display: grid; align-content: center; margin: 0; font-size: 1.1875rem; line-height: 1.5; color: var(--ink-soft); }
 
 /* Player */
 #player {

@@ -1,10 +1,11 @@
 // Choosing words in the text: by tap, by holding and dragging, or with the mouse. On phones a tap
 // shows the bubble and the panel comes on request; on computers the panel beside the text opens.
+import { isShortQuery, sameWords } from '../lib/meanings.ts';
 import { scrollFor } from '../lib/sheet.ts';
 import { hideBubble, onOpen, showBubble } from './bubble.ts';
 import { calm, computer, fixed, paged } from './pages.ts';
 import { isOpen, onClose, openPanel, panel, sheet } from './panel.ts';
-import { isPlaying } from './player.ts';
+import { isPlaying, oneLine, translateLine } from './player.ts';
 import { say, words } from './say.ts';
 import { choose, unchoose } from './terms.ts';
 
@@ -26,8 +27,8 @@ function markRange(a: HTMLElement, b: HTMLElement): [HTMLElement, HTMLElement] {
 
 const plain = (s: string) => s.replace(/\s+/g, ' ').trim();
 
-/** Chooses the words from `a` to `b` (the same word for a single tap). */
-function pick(a: HTMLElement, b: HTMLElement = a) {
+/** Chooses the words from `a` to `b`. `tapped`: one word, by a tap; else a run of words. */
+function pick(a: HTMLElement, b: HTMLElement, tapped = false) {
   picked = [a, b] = markRange(a, b);
   // Range text keeps the original spacing and punctuation between the words.
   const r = document.createRange();
@@ -37,8 +38,17 @@ function pick(a: HTMLElement, b: HTMLElement = a) {
   const from = a.closest('.s');
   words($('term'), q);
   say(q, $('term')); // first: must run inside the tap for iOS to allow audio
-  choose(q, plain(from?.textContent ?? ''), from !== b.closest('.s'));
+  if (!isShortQuery(q) && sameWords(oneLine(), q)) return wholeLine(); // a few words may be saved
+  choose(q, plain(from?.textContent ?? ''), from !== b.closest('.s'), tapped);
   present(a, b);
+}
+
+/** Sentence mode, all of its line: that translation has its own place, under the line. */
+function wholeLine() {
+  unchoose();
+  hideBubble();
+  sheet.hidden = true;
+  translateLine();
 }
 
 /** An open panel goes straight on to the next word; else the bubble comes first (phones). */
@@ -59,9 +69,9 @@ function open() {
 /** A tap inside a saved phrase opens the whole phrase, as in Lute. */
 function pickAt(w: HTMLElement) {
   const mw = w.closest<HTMLElement>('.mw');
-  if (!mw) return pick(w);
+  if (!mw) return pick(w, w, true);
   const ws = mw.querySelectorAll<HTMLElement>('.w');
-  pick(ws[0], ws[ws.length - 1]);
+  pick(ws[0], ws[ws.length - 1], true);
   mw.classList.add('sel');
 }
 
@@ -223,19 +233,22 @@ text.addEventListener('touchcancel', () => {
 
 // Mouse: drag across words, highlighted live.
 let mouse: HTMLElement | null = null;
+let over: HTMLElement | null = null; // the last word dragged to: letting go beside the text counts for it
 text.addEventListener('pointerdown', (e) => {
+  over = null;
   if (e.pointerType === 'mouse') mouse = (e.target as HTMLElement).closest<HTMLElement>('.w');
 });
 text.addEventListener('pointermove', (e) => {
   if (e.pointerType !== 'mouse' || !mouse || !(e.buttons & 1)) return;
   const el = wordAt(e.clientX, e.clientY);
-  if (el && el !== mouse) markRange(mouse, el);
+  if (el && (over || el !== mouse)) markRange(mouse, (over = el));
 });
 text.addEventListener('pointerup', (e) => {
   if (e.pointerType !== 'mouse' || !mouse) return;
-  const el = wordAt(e.clientX, e.clientY);
+  const el = wordAt(e.clientX, e.clientY) ?? over;
   if (el && el !== mouse) {
     skipClick = true;
+    setTimeout(() => (skipClick = false)); // no click comes when it was let go outside the text
     pick(mouse, el);
   }
   mouse = null;

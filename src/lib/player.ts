@@ -32,6 +32,13 @@ export function wordAt(entry: number[], time: number): number {
   return char;
 }
 
+/**
+ * Where to start and stop lines: a moment before the first sound, in the silence between them. Phones
+ * wake the speaker late, which cut off first words, and pause late, which let the next line be heard.
+ * Only for recordings with word times: their pauses are all known to be longer than 0.39 s.
+ */
+export const inPauses = (cues: number[], words: number[][]): number[] => (words.length ? cues.map((c) => Math.max(0, c - 0.25)) : cues);
+
 /** The line being heard: the last one that has started (the first one before that). */
 export const lineAt = (cues: number[], time: number) => Math.max(0, cues.filter((c) => c <= time + 0.05).length - 1);
 
@@ -53,6 +60,32 @@ export const resumeAt = (cues: number[], i: number, time: number): number =>
 export function heard(cues: number[], at: number, time: number, duration: number): { whole: number; line: number } {
   const part = (a: number, b: number) => (b > a ? Math.min(1, Math.max(0, (time - a) / (b - a))) : 0);
   return { whole: part(0, duration), line: part(cues[at] ?? 0, Math.min(lineEnd(cues, at), duration)) };
+}
+
+/** Between two places of the slider, `part` (0 to 1) of the way in time: quick at first, soft at the end. */
+export const glideAt = (from: number, to: number, part: number): number => from + (to - from) * (1 - (1 - part) ** 3);
+
+/** A piece of a sentence on one row; `starts`: its first piece. */
+export type Box = { left: number; right: number; top: number; bottom: number; starts?: boolean };
+
+const away = (v: number, a: number, b: number) => Math.max(a - v, 0, v - b);
+
+/**
+ * Which box (a piece of a sentence on one row) a point is beside, or -1. It must be level with the row
+ * and clearly outside the text. When several sentences start on that row it is the first of them, so
+ * none is skipped. `any`: the nearest one, wherever the point is.
+ */
+export function besideLine(boxes: Box[], x: number, y: number, any = false): number {
+  const dy = boxes.map((b) => away(y, b.top, b.bottom));
+  const row = Math.min(...dy);
+  if (!any && row > 20) return -1;
+  const dx = boxes.map((b, i) => (dy[i] === row ? away(x, b.left, b.right) : Infinity));
+  const near = Math.min(...dx);
+  const nearest = dx.indexOf(near);
+  if (any) return nearest;
+  if (near < 10) return -1;
+  const first = boxes.findIndex((b, i) => dy[i] === row && b.starts);
+  return first >= 0 && first < nearest ? first : nearest;
 }
 
 /** The line that playing starts with: the first one again once the whole text has been heard. */

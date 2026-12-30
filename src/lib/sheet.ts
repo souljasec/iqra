@@ -74,6 +74,9 @@ export function addAnswer(c: Chosen, answer: Answer | null) {
   c.meaning ||= answer.vi;
 }
 
+/** Whether a tapped word is now being learned: it was new and its meaning has been seen. A dragged-over phrase is not: it is only being read. */
+export const nowLearning = (c: Chosen, level: Status | undefined, tapped: boolean) => tapped && c.savable && level === undefined && !!c.meaning;
+
 type Box = { left: number; right: number; top: number; bottom: number };
 
 /**

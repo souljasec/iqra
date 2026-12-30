@@ -2,7 +2,7 @@
 // it, line by line as timed; one without is read by the device's voice, sentence by sentence.
 import { brand } from '../brand/brand';
 import { letGo, swipeStep } from '../lib/gesture.ts';
-import { nextSpeed, playFrom, savedSpeed } from '../lib/player.ts';
+import { glideAt, nextSpeed, playFrom, savedSpeed } from '../lib/player.ts';
 import { spokenAt } from '../lib/sheet.ts';
 import type { Learn } from '../lib/languages.ts';
 import { keepAwake, lockScreen } from './device.ts';
@@ -18,13 +18,14 @@ const reader = $('reader');
 const seek = $('seek') as HTMLInputElement;
 const { lang, rate, audio: src, cues, words: times } = JSON.parse(bar.dataset.config!) as { lang: Learn; rate: number; audio: string; cues: number[]; words: number[][] };
 // A recording is timed by the body's lines, which are the paragraphs on screen.
-const units = [...document.querySelectorAll<HTMLElement>(src ? '#text p' : '#text .s')];
+export const units = [...document.querySelectorAll<HTMLElement>(src ? '#text p' : '#text .s')];
 let at = 0;
 let begun = false; // until something is played, the player is wherever the reader is
 let playing = false;
 let one = false; // sentence mode
 let heardAll = false;
 let following = true; // until the reader moves the text themselves
+let sliding = false; // a finger is on the slider, or it is gliding back: the sound moves neither it nor the text
 
 // ---- what is shown ---------------------------------------------------------
 
@@ -35,6 +36,7 @@ function show(i: number) {
   document.querySelectorAll('#text p').forEach((p) => p.classList.toggle('has-current', p === units[at] || p.contains(units[at])));
   $('line').textContent = `${at + 1} / ${units.length}`;
   $('line-tr').textContent = '';
+  $('line-translate').hidden = false;
   unmark();
   if (!src) showSeek(at / Math.max(1, units.length - 1));
   if (one) setPlace(sentences.findIndex((s) => units[at].contains(s)));
@@ -88,15 +90,22 @@ function setPlaying(on: boolean) {
   if (!on) unmark();
 }
 
+function goTo(i: number) {
+  show(i);
+  follow(units[i]);
+}
+
 // ---- sound -----------------------------------------------------------------
 
 const reports: Reports = {
   line(i) {
-    show(i);
-    follow(units[i]);
+    if (!sliding) goTo(i);
   },
-  word: markWord,
+  word(char) {
+    if (!sliding) markWord(char);
+  },
   progress(whole, line) {
+    if (sliding) return;
     showSeek(whole);
     // A long line can run onto the next page: go with the word that is probably being said.
     // With word times, markWord goes with the real one.
@@ -150,6 +159,16 @@ export function pause() {
 }
 
 export const isPlaying = () => playing;
+export const isOneLine = () => one;
+
+/** From the start of line `i`, also when it is the one being heard. */
+export function playAt(i: number) {
+  if (!canPlay()) return;
+  show(i);
+  start();
+  sound.choose(i);
+  play();
+}
 
 /** The words on screen go away: a chosen one is let go. */
 const leave = () => reader.dispatchEvent(new Event('leave'));
@@ -161,6 +180,7 @@ function go(step: number) {
   show(lineNow() + step);
   start();
   sound.choose(at);
+  if (sound.startOf) showSeek(sound.startOf(at));
   // In sentence mode, moving to a line reads it.
   if (playing || one) play();
   else follow(units[at]);
@@ -184,11 +204,49 @@ $('speed').addEventListener('click', () => {
   setSpeed(speed);
   remember('speed', speed);
 });
-seek.disabled = !sound.seek;
+
+// The slider: the text goes along with the finger, the sound waits. Letting go lands on the start of
+// the sentence, and the sound goes there once.
+seek.disabled = !sound.lineAt;
+let held = false;
+let glide = 0; // the frame asked for while gliding back
 seek.addEventListener('input', () => {
-  begun = following = true;
+  cancelAnimationFrame(glide);
+  if (one && !held) leave();
+  held = sliding = true;
+  start();
   seek.style.setProperty('--at', seek.value);
-  sound.seek?.(Number(seek.value));
+  const i = sound.lineAt!(Number(seek.value)) ?? at;
+  if (i !== at) goTo(i);
+});
+
+function land() {
+  if (!held) return;
+  held = false;
+  sound.choose(at);
+  glideTo(sound.startOf!(at));
+}
+// Not every browser sends "change" when the finger ends where it began.
+for (const done of ['change', 'pointerup', 'touchend'] as const) seek.addEventListener(done, land);
+
+function glideTo(to: number) {
+  const from = Number(seek.value);
+  const began = performance.now();
+  const step = () => {
+    const part = calm.matches ? 1 : Math.min(1, (performance.now() - began) / 180);
+    showSeek(glideAt(from, to, part));
+    sliding = part < 1;
+    if (sliding) glide = requestAnimationFrame(step);
+  };
+  step();
+}
+
+// A key's small step would always land back on the same sentence, so keys go sentence by sentence.
+const KEYS: Record<string, number> = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1 };
+seek.addEventListener('keydown', (e) => {
+  if (!KEYS[e.key]) return;
+  e.preventDefault();
+  go(KEYS[e.key]);
 });
 $('mode').addEventListener('click', () => {
   pause();
@@ -223,10 +281,12 @@ drag($('pages'), 'x', {
 const slideIn = (from: number, opacity: number) =>
   calm.matches || flow.animate([{ transform: `translateX(${from}px)`, opacity }, { transform: 'none', opacity: 1 }], { duration: 240, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)' });
 
-$('line-translate').addEventListener('click', () => {
-  // The reader knows how to ask for a translation; it fills #line-tr.
-  bar.dispatchEvent(new CustomEvent('translate-line', { detail: units[at].textContent!.replace(/\s+/g, ' ').trim() }));
-});
+/** The text of sentence mode's line; '' in the text. */
+export const oneLine = () => (one ? units[at].textContent!.replace(/\s+/g, ' ').trim() : '');
+
+/** The reader knows how to ask for a translation; it takes the button's place. */
+export const translateLine = () => bar.dispatchEvent(new CustomEvent('translate-line', { detail: oneLine() }));
+$('line-translate').addEventListener('click', translateLine);
 if (src) lockScreen(document.querySelector('.ttl h1')!.textContent!, brand.name, { play, pause, previoustrack: () => go(-1), nexttrack: () => go(1) });
 addEventListener('pagehide', pause);
 // The device voice is silenced when the phone is locked or the app is left, sometimes without a word.

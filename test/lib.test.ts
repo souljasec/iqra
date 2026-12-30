@@ -210,9 +210,9 @@ test('who may edit a text', () => {
 test('text form: bounded fields, allowed audience only', () => {
   const form = (pairs: [string, string][]) => new URLSearchParams(pairs);
   const base: [string, string][] = [['title', '  T  '], ['body', 'a\r\nb  '], ['category', ' Kids '], ['level', '9']];
-  const asStudent = { visibility: visibilityOptions(false), classIds: new Set([3, 4]), foreign: false, current: { visibility: 'private', classIds: [], lang: 'en' as const } };
+  const asStudent = { visibility: visibilityOptions(false), classIds: new Set([3, 4]), foreign: false, isNew: false, current: { visibility: 'private', classIds: [], lang: 'en' as const } };
   const v = parseTextForm(form([...base, ['visibility', 'all'], ['class', '3'], ['class', '99']]), asStudent);
-  assert.deepEqual(v, { title: 'T', body: 'a\nb', visibility: 'private', classIds: [3], category: 'Kids', level: 3, lang: 'en' });
+  assert.deepEqual(v, { title: 'T', body: 'a\nb', visibility: 'private', classIds: [3], category: 'Kids', level: 3, lang: 'en', original: '', removed: {} });
   assert.equal(parseTextForm(form([...base, ['lang', 'vi']]), asStudent).lang, 'vi');
   assert.equal(parseTextForm(form([...base, ['lang', 'xx']]), asStudent).lang, 'en', 'an unknown language changes nothing');
   assert.equal(parseTextForm(form([['title', 'x'.repeat(300)], ...base.slice(1)]), asStudent).title.length, 200);
@@ -222,7 +222,7 @@ test('text form: bounded fields, allowed audience only', () => {
   const m = parseTextForm(form([...base, ['visibility', 'all'], ['class', '3']]), moderating);
   assert.deepEqual([m.visibility, m.classIds], ['classes', [4]]);
   assert.equal(parseTextForm(form([...base, ['visibility', 'classes']]), asStudent).visibility, 'classes', 'an allowed choice is kept');
-  assert.deepEqual(parseTextForm(form([]), asStudent), { title: '', body: '', visibility: 'private', classIds: [], category: '', level: 0, lang: 'en' }, 'empty form');
+  assert.deepEqual(parseTextForm(form([]), asStudent), { title: '', body: '', visibility: 'private', classIds: [], category: '', level: 0, lang: 'en', original: '', removed: {} }, 'empty form');
   assert.deepEqual(visibilityOptions(true), ['all', 'classes', 'private']);
   assert.deepEqual(visibilityOptions(false), ['private', 'classes']);
 });
@@ -859,4 +859,217 @@ test('library: a list is one step deeper, and is kept when coming back', () => {
   assert.deepEqual([step(true, false, true), step(true, false, false)], ['out', 'none'], 'never goes back past the library');
   assert.deepEqual([comesBack(true, 'navigate'), comesBack(false, 'reload'), comesBack(false, 'back_forward')], [true, true, true]);
   assert.deepEqual([comesBack(false, 'navigate'), comesBack(false)], [false, false]);
+});
+
+import { asPublished, print, storyLines, storyNumber } from '../src/lib/stories.ts';
+import { PRINTS } from '../src/lib/story-prints.ts';
+
+test('stories: a line is translated by the same line, only while both stories are as published', () => {
+  assert.deepEqual([storyNumber('24. The Flat Tire', 'Everyday Stories'), storyNumber('24. The Flat Tire', 'Food'), storyNumber('Flat', 'Everyday Stories')], [24, 0, 0]);
+  const story = (lang: 'en' | 'es', body: string, title = '1. X') => ({ title, body, category: 'Everyday Stories', lang });
+  const [en, es] = [story('en', 'Hello.\n\nYes.\nBye  now.\nYes.'), story('es', 'Hola.\n\nSí.\nAdiós.\nClaro.')];
+  const kept = [PRINTS.en[0], PRINTS.es[0]];
+  assert.deepEqual([asPublished(en), storyLines(en, es)], [false, {}], 'edited');
+  try {
+    [PRINTS.en[0], PRINTS.es[0]] = [print(en.body), print(es.body)];
+    assert.deepEqual(storyLines(en, es), { 'Hello.': 'Hola.', 'Bye now.': 'Adiós.' }, 'a line with two translations is left out');
+    assert.deepEqual(storyLines(en, { ...es, body: `${es.body} ` }), {}, 'the other one edited');
+    assert.deepEqual(storyLines(en, { ...es, title: '2. X' }), {}, 'another story');
+    assert.deepEqual(storyLines(en, null), {});
+  } finally {
+    [PRINTS.en[0], PRINTS.es[0]] = kept;
+  }
+});
+
+import { ownLine, sameWords } from '../src/lib/meanings.ts';
+import { glideAt } from '../src/lib/player.ts';
+
+test('stories: a line chosen in the text is found without its outer marks', () => {
+  const lines = { 'He wants to ride to school.': 'Bé muốn đạp xe đến trường.', '"What did Coco say?" asked Mr. Silva.': 'A', 'Yes.': 'Vâng.', 'So he is here.': 'B', 'So he is here!': 'C', 'هُوَ يُرِيدُ أَنْ يَذْهَبَ.': 'D' };
+  assert.equal(ownLine(lines, 'He wants to ride to school'), 'Bé muốn đạp xe đến trường.');
+  assert.equal(ownLine(lines, 'What did Coco say?" asked Mr. Silva'), 'A');
+  assert.equal(ownLine(lines, 'هُوَ يُرِيدُ أَنْ يَذْهَبَ'), 'D', 'the last vowel mark stays');
+  assert.equal(ownLine(lines, 'Yes.'), 'Vâng.');
+  assert.equal(ownLine(lines, 'Yes'), undefined, 'a word is looked up as a word');
+  assert.equal(ownLine(lines, 'wants to ride to school'), undefined, 'only a part');
+  assert.equal(ownLine(lines, 'So he is here'), undefined, 'two lines, two translations');
+});
+
+test('meanings: a sentence chosen without its full stop is still the whole sentence', () => {
+  assert.ok(sameWords('He wants to go.', 'He wants to go'));
+  assert.ok(!sameWords('He wants to go.', 'He wants'));
+  assert.ok(!sameWords('', 'He wants'), 'no line: not in sentence mode');
+});
+
+test('player: the slider glides back to the start of the sentence', () => {
+  assert.deepEqual([glideAt(0.5, 0.4, 0), glideAt(0.5, 0.4, 1)], [0.5, 0.4]);
+  assert.ok(glideAt(0, 1, 0.5) > 0.5, 'quick at first');
+});
+
+import { besideLine } from '../src/lib/player.ts';
+
+test('player: the space beside a sentence belongs to it, the text itself does not', () => {
+  const box = (left: number, right: number, top: number) => ({ left, right, top, bottom: top + 26 });
+  // Two sentences on one row, a third below (for a text with a recording, or an odd layout).
+  const boxes = [box(20, 100, 100), box(106, 200, 100), box(20, 80, 160)];
+  assert.equal(besideLine(boxes, 260, 110), 1, 'right of the row: its last sentence');
+  assert.equal(besideLine(boxes, 5, 110), 0, 'left of it: its first');
+  assert.equal(besideLine(boxes, 260, 165), 2);
+  assert.equal(besideLine(boxes, 260, 140), 1, 'between rows: the nearer one');
+  assert.equal(besideLine(boxes, 103, 110), -1, 'a gap in the text');
+  assert.equal(besideLine(boxes, 50, 130), -1, 'just under a word');
+  assert.equal(besideLine(boxes, 260, 300), -1, 'too far down');
+  assert.equal(besideLine(boxes, 50, 300, true), 2, 'a sliding finger takes the nearest');
+  assert.equal(besideLine([], 1, 1, true), -1);
+  // The end of one sentence, then two that start on the same row.
+  const row = [box(20, 60, 100), { ...box(66, 110, 100), starts: true }, { ...box(116, 200, 100), starts: true }];
+  assert.equal(besideLine(row, 260, 110), 1, 'none that starts there is skipped');
+  assert.equal(besideLine(row, 5, 110), 0);
+  assert.equal(besideLine(row, 260, 110, true), 2, 'a sliding finger: still the nearest');
+});
+
+import { inPauses } from '../src/lib/player.ts';
+import { nowLearning } from '../src/lib/sheet.ts';
+
+test('player: lines start and stop in the silence between them', () => {
+  const cues = inPauses([0.1, 4, 9], [[0, 0.1], [0, 4], [0, 9]]);
+  assert.deepEqual(cues, [0, 3.75, 8.75]);
+  assert.equal(lineStep(cues, 0, 3.7, true), null, 'stops 0.3 s before the next line is heard');
+  assert.equal(resumeAt(cues, 1, 0), 3.75, 'starts before the first word');
+  assert.deepEqual(inPauses([1, 4], []), [1, 4], 'pauses not known: as timed');
+});
+
+test('panel: a new word that was tapped is learned once its meaning shows', () => {
+  const c = { ...chosenWord('bicycle', 'A red bicycle.', false, ''), meaning: 'xe đạp' };
+  assert.ok(nowLearning(c, undefined, true));
+  assert.ok(!nowLearning(c, 3, true), 'it has a level');
+  assert.ok(!nowLearning({ ...c, meaning: '' }, undefined, true), 'no meaning was found');
+  assert.ok(!nowLearning(c, undefined, false), 'a phrase that was dragged over');
+  assert.ok(!nowLearning({ ...c, savable: false }, undefined, true));
+});
+
+import { readdirSync, readFileSync as readBytes } from 'node:fs';
+import { framesOf, piece } from '../src/lib/mp3.ts';
+
+test('mp3: every story recording can be cut into lines', () => {
+  const dir = 'public/recordings/stories/en/';
+  const files = readdirSync(dir).filter((f) => f.endsWith('.mp3'));
+  assert.ok(files.length >= 60);
+  for (const f of files) assert.ok(framesOf(new Uint8Array(readBytes(dir + f))), f);
+  const b = new Uint8Array(readBytes(dir + files[0]));
+  const frames = framesOf(b)!;
+  assert.deepEqual([frames.size, frames.seconds], [288, 0.024]);
+  const [from, to] = piece(frames, 10, 12.4);
+  assert.deepEqual([(to - from) / 288, b[from], from % 288 === frames.from % 288], [100, 0xff, true], '2.4 seconds, from the start of a frame');
+  assert.equal(piece(frames, 10, Infinity)[1], frames.from + frames.count * 288, 'the last line runs to the end');
+  const odd = b.slice();
+  odd[frames.from + 5 * 288 + 2] = 0x80; // a frame with another bitrate
+  assert.equal(framesOf(odd), null);
+  assert.equal(framesOf(new Uint8Array(100)), null, 'not an MP3');
+  const frame = (...head: number[]) => framesOf(Uint8Array.from([0xff, ...head, ...Array(1000).fill(0)].slice(0, 384)));
+  assert.deepEqual(frame(0xfb, 0x94), { from: 0, size: 384, seconds: 0.024, count: 1 }, 'MPEG-1, 128 kbps, 48 kHz');
+  assert.deepEqual(frame(0xe3, 0x84)?.size, 384, 'MPEG-2.5, 64 kbps, 12 kHz');
+  assert.equal(frame(0xfb, 0x90), null, '44.1 kHz: the frames are not all alike');
+  assert.equal(frame(0xeb, 0x94), null, 'no such version');
+});
+
+test('sentences: a new one keeps its opening quote, bracket or dash', () => {
+  const same = (list: string[], lang: Learn = 'en') => assert.deepEqual(sentences(list.join(' '), lang), list);
+  same(['"The tortoise is slow," he thought.', '"I can sleep."', '(Really!)', 'Yes.']);
+  same(['Hola.', '¿Qué tal?', '¡Muy bien!'], 'es');
+  same(['„Hallo.“', '„Wie geht es?“'], 'de');
+  same(['« Oui. »', '« Où vas-tu ? »', 'Il part.'], 'fr');
+  same(['— Да.', '— Нет!', '— Почему?..', 'Не знаю.'], 'ru');
+  same(['هل أنت بخير؟', '«نعم.»', 'ذهب۔', 'عاد.'], 'ar');
+  same(['Great! 😊', 'Hanoi is old.[1]', 'It is big.']);
+  assert.deepEqual(sentences('This is the end.The next one'), ['This is the end.', 'The next one'], 'a lost space');
+  const text = '¿Sí? «No.» — 3.5 (¡ay!) ... "Fin."';
+  assert.equal(parseParagraph(text, 'es').flat().map((t) => t.w).join(''), text, 'nothing is lost');
+});
+
+test('sentences: "he said" after a question stays with it', () => {
+  const whole = (text: string, lang: Learn = 'en') => assert.deepEqual(sentences(text, lang), [text]);
+  whole('"Where is he?" she asked.');
+  whole('"Where is he?" I asked.');
+  whole('"Can I use it?" Elena asks.');
+  whole('“Cậu chắc chứ?” Noor hỏi.', 'vi');
+  whole('„Wo bist du?“, fragte Anna.', 'de');
+  whole('« Où vas-tu ? » demande-t-il.', 'fr');
+  whole('—¿Qué? —preguntó Ana.', 'es');
+  whole('«Где дом?» — спросил он.', 'ru');
+  whole('— Що? — запитав він.', 'uk');
+  whole('"Kim var orada?" diye sordu.', 'tr');
+  assert.deepEqual(sentences('"Where?" Tom looked up.'), ['"Where?"', 'Tom looked up.']);
+});
+
+test('sentences: numbers, addresses and abbreviations do not end one', () => {
+  const whole = (text: string, lang: Learn = 'en') => assert.deepEqual(sentences(text, lang), [text]);
+  whole('It costs 3.50 euros at 9.30 today.');
+  whole('1. Buy milk.');
+  whole('See www.example.com for more.');
+  whole('Prof. Lee likes fruit, e.g. apples, etc. and tea.');
+  whole('Am 3. Mai, z. B. im 19. Jahrhundert, bzw. d. h. heute.', 'de');
+  whole('А. С. Пушкин жил на ул. Мойка и т. д. и т.п. долго.', 'ru');
+  whole('Він жив у м. Київ.', 'uk');
+  whole('د. أحمد هنا.', 'ar');
+  whole('Il sig. Rossi e la Dott.ssa Bianchi.', 'it');
+  whole('Bugün 5. gün.', 'tr');
+  whole('Ö. Kaya geldi.', 'tr');
+  assert.deepEqual(sentences('I get up at 6 a.m. Then I eat.'), ['I get up at 6 a.m.', 'Then I eat.']);
+  assert.deepEqual(sentences('Он умер в 1945 г. Потом был мир.', 'ru'), ['Он умер в 1945 г.', 'Потом был мир.']);
+  assert.deepEqual(sentences('Er ist 12. Sie ist 10.', 'de'), ['Er ist 12.', 'Sie ist 10.']);
+  assert.deepEqual(sentences('hello. how are you'), ['hello.', 'how are you'], 'typed without capitals');
+  assert.deepEqual(sentences('Buy: 1. Milk. 2. Bread.').at(-1), '2. Bread.');
+});
+
+import { tidy } from '../src/lib/tidy.ts';
+
+const BOOK = [
+  'The old man lived in a small house near the river. Every morning he',
+  'walked to the bridge and looked at the boats. One day a boy asked him',
+  'why he came. "I am waiting for my brother," he said. The boy sat down',
+  'beside him, and they waited together until at last the beauti-',
+  'ful evening came.',
+];
+
+test('tidy: lines broken by the width of a page are joined', () => {
+  const joined = BOOK.join(' ').replace('beauti- ful', 'beautiful');
+  assert.equal(tidy(BOOK.join('\r\n'), 'en'), joined);
+  const two = tidy(`Chapter 1\n\n${BOOK.join('\n')}\n\n\n\n- one\n- two\n\n${BOOK.join('\n')}`, 'en').split('\n').filter(Boolean);
+  assert.deepEqual([two.length, two[0], two[2], two[3]], [5, 'Chapter 1', '- one', '- two'], 'headings and lists stay');
+  const vi = 'Ngày xưa có một ông lão sống trong ngôi nhà nhỏ bên sông. Mỗi sáng\nông đi bộ ra cầu và nhìn những con thuyền. Một hôm có một cậu bé hỏi\nông vì sao ông đến đây. Ông nói rằng ông đang đợi em trai của mình ở\nchỗ này.';
+  assert.equal(tidy(vi, 'vi'), vi.replaceAll('\n', ' '));
+  const ar = 'كان الرجل العجوز يعيش في بيت صغير قرب النهر. وفي كل صباح كان\nيمشي إلى الجسر وينظر إلى القوارب. وفي يوم من الأيام سأله ولد\nلماذا يأتي إلى هنا كل يوم. قال إنه ينتظر أخاه الصغير منذ زمن\nطويل.';
+  assert.equal(tidy(ar, 'ar'), ar.replaceAll('\n', ' '));
+});
+
+test('tidy: words divided at the end of a line', () => {
+  const page = (a: string, b: string) => `Dies ist ein langer Satz, der hier steht. Und noch einer ist hier\nzu lesen, damit die Seite breit ist. Man sieht dann am Ende die ${a}\n${b} und so weiter.`;
+  assert.ok(tidy(page('Kin-', 'der'), 'de').includes('die Kinder und'));
+  assert.ok(tidy(page('Vor-', 'und Nachnamen'), 'de').includes('Vor- und Nachnamen'));
+  assert.ok(tidy(page('anak-', 'anak'), 'id').includes('anak-anak'));
+});
+
+test('tidy: poems, songs, dialogues, lists and ordinary texts keep their lines', () => {
+  const same = (text: string, lang: Learn = 'en') => assert.equal(tidy(text, lang), text);
+  same('Twinkle, twinkle, little star,\nHow I wonder what you are!\n\nUp above the world so high,\nLike a diamond in the sky.');
+  same("Shall I compare thee to a summer's day?\nThou art more lovely and more temperate:\nRough winds do shake the darling buds of May,\nAnd summer's lease hath all too short a date;");
+  same('i walk alone along the long and empty road tonight\nand all the lights are shining on the water far below\nand every step i take is one step closer to the light\nand no one ever told me there was nowhere left to go'); // long, even lines, no capitals
+  same('قفا نبك من ذكرى حبيب ومنزل بسقط اللوى بين الدخول فحومل\nفتوضح فالمقراة لم يعف رسمها لما نسجتها من جنوب وشمأل\nترى بعر الآرام في عرصاتها وقيعانها كأنه حب فلفل', 'ar');
+  same('Tom: Where are you going today?\nAnna: To the market. Do you want to come with me?\nTom: Yes, please! I need some bread and milk.');
+  same('You need:\n- two eggs\n- some milk from the shop\n1. Mix them.\n2. Wait.');
+  same('My friend Linh likes reading. She reads a new book every week.\nHer brother likes football. He plays every day after school with his friends.');
+  same('');
+});
+
+test('tidy: invisible and odd spaces', () => {
+  assert.equal(tidy('\uFEFFOne\u00A0two\t three\u200B.\r\n\r\n\r\n\r\n  Fi\u00ADve \uFB01sh.  ', 'en'), 'One two three.\n\nFive fish.');
+  assert.equal(tidy('«\u00A0Oui\u202F!\u00A0» dit-il', 'fr'), '«\u00A0Oui\u202F!\u00A0» dit-il', 'French keeps its hard spaces');
+});
+
+test('text form: only a new text is tidied', () => {
+  const ctx = { visibility: visibilityOptions(false), classIds: new Set<number>(), foreign: false, current: { visibility: 'private', classIds: [], lang: 'en' as const } };
+  const f = new URLSearchParams({ title: 'T', body: BOOK.join('\r\n') });
+  assert.equal(parseTextForm(f, { ...ctx, isNew: true }).body.includes('\n'), false);
+  assert.equal(parseTextForm(f, { ...ctx, isNew: false }).body, BOOK.join('\n'));
 });

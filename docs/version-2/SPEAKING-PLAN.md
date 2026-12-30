@@ -1,6 +1,6 @@
 # Plan: word highlighting, and perhaps speaking later (2.3)
 
-Status, 2026-12-30: **A's highlighting is built, not released. B was built, tried and taken out again: sentence mode is for reading and listening only.** Written 2026-12-29 from the code at 2.2.0.
+Status, 2026-12-30: **A's highlighting is in 2.3. B was built, tried and taken out again: sentence mode is for reading and listening only. C (TinyASR) is next: not in the app, first the test on phones.** Written 2026-12-29 from the code at 2.2.0.
 
 | | Built | Still open |
 |---|---|---|
@@ -19,7 +19,7 @@ Status, 2026-12-30: **A's highlighting is built, not released. B was built, trie
 | B | **Shadowing:** hear a sentence, repeat it, compare your own voice | Dropped from the reader |
 | C | **Read the sentence aloud:** the app shows which words it heard | Test first (section 5). Built only if it passes |
 
-2.3 is complete with A. C joins only if it passes, and not in sentence mode: its place in the app is still to be decided.
+2.3 is complete with A. C comes in a later version, only if it passes, and not in sentence mode: its place in the app is still to be decided.
 
 **Left out:** saying single words, on flashcards or in games. Speech recognition is weaker on them, and wrapping the word in a phrase does not fix that well enough. No pronunciation score either: the model tells which words it heard, not how well they were said.
 

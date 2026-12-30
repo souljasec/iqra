@@ -2,17 +2,23 @@
 
 What comes next, in order. Small fixes and the items in "Known gaps" in [docs/development.md](docs/development.md) are not repeated here.
 
-## 1. After version 2.2
+## 1. After version 2.3
 
 2.2 brought the new reader, player, flashcards and library ([what was built](docs/version-2/READER-PLAN.md)). Still open from [docs/version-2/PLAN.md](docs/version-2/PLAN.md): word notes, a word list for a text, "% new words" on the library's cards, a statistics page, reverse flashcards, an easy-reading font, printing, and sharing to the app on Android.
 
-### In progress: 2.3, speaking
+2.3 brought Everyday Stories (60 stories in 12 languages, with English recordings), word-by-word highlighting, playing from any sentence, and the clean-up of pasted texts.
 
-Better sync of recordings with their text, word-by-word highlighting, and later, perhaps, reading a sentence aloud with a speech model on the student's own phone (only if it passes a test on real phones). Highlighting is built, not released: [the plan](docs/version-2/SPEAKING-PLAN.md).
+### Next: reading aloud
 
-### In progress: a voice for Everyday Stories
+The student reads a sentence aloud and the app shows which words it heard, with a small speech model (TinyASR) on their own phone. First a test with 5 students on real phones; it is built only if it passes: [the plan](docs/version-2/SPEAKING-PLAN.md), section 5.
 
-The 60 stories are in all 12 languages. English gets an AI voice first; the other languages follow once native speakers have read them: [the plan](docs/version-2/STORIES-PLAN.md).
+### Next: a voice for the other languages
+
+Everyday Stories have recordings in English only. The other languages follow once native speakers have read them: [the plan](docs/version-2/STORIES-PLAN.md).
+
+### Next: translations and examples that stay free
+
+The stories already bring their own translations. Still to do: fix the example sentences outside English, and move to an official free translation service, enough for 100 active students a day: [the plan](docs/version-2/LOOKUP-PLAN.md).
 
 ## 2. More languages
 

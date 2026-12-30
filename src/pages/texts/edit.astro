@@ -2,7 +2,7 @@
 import { env } from 'cloudflare:workers';
 import App from '../../layouts/App.astro';
 import { LEARN, language, type Learn } from '../../lib/languages.ts';
-import { MAX_BODY, canEdit, ownerFor, parseTextForm, textError, visibilityOptions } from '../../lib/text-policy.ts';
+import { canEdit, ownerFor, parseTextForm, removedList, textError, visibilityOptions } from '../../lib/text-policy.ts';
 
 const { t } = Astro.locals;
 const user = Astro.locals.user!;
@@ -45,8 +45,11 @@ const v = {
   category: existing?.category ?? '',
   level: existing?.level ?? 0,
   lang: existing?.lang ?? user.learning,
+  original: '',
+  removed: {},
 };
 let error = '';
+let removed = ''; // from a new text: it is shown once more before it is saved
 
 if (Astro.request.method === 'POST') {
   const f = await Astro.request.formData();
@@ -56,7 +59,8 @@ if (Astro.request.method === 'POST') {
     return Astro.redirect(isAdmin && existing.owner_id === null ? '/admin/texts' : '/');
   }
 
-  Object.assign(v, parseTextForm(f, { visibility: visOptions, classIds: new Set(classes.map((c) => c.id)), foreign, current: v }));
+  Object.assign(v, parseTextForm(f, { visibility: visOptions, classIds: new Set(classes.map((c) => c.id)), foreign, isNew: !existing, current: v }));
+  removed = removedList(v.removed, t);
   // "kids" → "Kids": reuse the existing spelling so class category filters keep matching.
   const same = v.category && (await env.DB.prepare('SELECT category FROM texts WHERE lower(category) = lower(?) AND (owner_id IS NULL OR owner_id = ?) LIMIT 1').bind(v.category, user.id).first<{ category: string }>());
   if (same) v.category = same.category;
@@ -77,7 +81,7 @@ if (Astro.request.method === 'POST') {
     return Astro.redirect(`/read/${row!.id}`);
   }
 
-  if (!error) {
+  if (!error && !removed) {
     const owner = ownerFor(user, v.visibility, foreign ? existing.owner_id : null);
     // The text and its class links in one batch (one transaction), so a class text is never left
     // linked to no class. A new text's id is max(id): nothing else can insert inside the transaction.
@@ -103,6 +107,8 @@ if (Astro.request.method === 'POST') {
 <App title={existing ? t('texts.edit') : t('texts.new')} back={existing ? `/read/${existing.id}` : '/'}>
   <form method="post" class="form">
     {error && <p class="error" role="alert">{error}</p>}
+    {removed && <p class="removed" role="status">{t('texts.removed', { list: removed })}</p>}
+    {v.original && <input type="hidden" name="original" value={v.original} />}
     <label>{t('texts.title')} <input type="text" name="title" value={v.title} maxlength="200" required /></label>
     <label>{t('texts.lang')}
       <select name="lang">
@@ -110,7 +116,8 @@ if (Astro.request.method === 'POST') {
       </select>
     </label>
     <label>{t('texts.body')}
-      <textarea name="body" rows="14" maxlength={MAX_BODY} required dir="auto" lang={v.lang}>{v.body}</textarea>
+      {/* No maxlength: the browser would cut the end off a long paste without a word. The server says it is too long. */}
+      <textarea name="body" rows="14" required dir="auto" lang={v.lang}>{v.body}</textarea>
       <span class="hint">{t('texts.bodyHint')}</span>
     </label>
 
@@ -152,6 +159,7 @@ if (Astro.request.method === 'POST') {
     }
 
     <button class="btn block" name="action" value="save">{t('texts.save')}</button>
+    {v.original && <button class="btn quiet block" name="action" value="original" formnovalidate>{t('texts.keepOriginal')}</button>}
     {
       foreign && (
         <>
@@ -172,6 +180,7 @@ if (Astro.request.method === 'POST') {
 </App>
 
 <style>
+  .removed { margin: 0; padding: 0.75rem 1rem; border-radius: var(--r); background: var(--paper-warm); }
   textarea { resize: vertical; min-height: 12rem; }
   .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem 1rem; }
   .pair .full { grid-column: 1 / -1; margin-top: -0.5rem; }

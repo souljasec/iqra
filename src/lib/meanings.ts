@@ -26,6 +26,23 @@ export function otherMeanings(alts: string[], main: string, query: string): stri
 /** Words and short phrases (up to 3 words) get other meanings, examples and the shared cache; longer ones are sentences. */
 export const isShortQuery = (q: string) => q.trim().split(/\s+/).length <= 3;
 
+/** Without the marks around it: words chosen in the text come without the first quote and the last full stop. */
+const bare = (s: string) => s.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{M}\p{N}]+$/gu, '');
+
+/** Whether two pieces of text differ only in the marks around them. */
+export const sameWords = (a: string, b: string) => bare(a) === bare(b);
+
+/**
+ * A story's own translation of `q` when it is one of its lines, whole. A few words alone are looked up
+ * as words, and a line whose twins (same words, other marks) are translated differently is left out.
+ */
+export function ownLine(lines: Record<string, string>, q: string): string | undefined {
+  if (Object.hasOwn(lines, q)) return lines[q];
+  if (isShortQuery(q)) return undefined;
+  const found = new Set(Object.keys(lines).filter((l) => sameWords(l, q)).map((l) => lines[l]));
+  return found.size === 1 ? [...found][0] : undefined;
+}
+
 export type TranslationQuery = { q: string; key: string; cacheable: boolean; lang: Learn };
 
 // The services' addresses for one query, from language `from` to `to`.

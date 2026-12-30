@@ -3,7 +3,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
-import { LEARN } from '../src/lib/languages.ts';
+import { LEARN, type Learn } from '../src/lib/languages.ts';
+import { asPublished, STORIES, storyLines, storyNumber } from '../src/lib/stories.ts';
+import { parse } from '../src/lib/tokenize.ts';
 import { parseCues, parseWords } from '../src/lib/player.ts';
 
 const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
@@ -162,4 +164,33 @@ test('Everyday Stories: every English recording is there and fits its text; an e
     assert.ok(cues.every((c, i) => !i || c > cues[i - 1]), s.title);
     assert.equal(parseWords(s.words, lines).length, lines, s.title);
   }
+});
+
+test('Everyday Stories: every line has its own translation in every language, and is found by what the reader shows', () => {
+  const db = new DatabaseSync(':memory:');
+  for (const f of files) db.exec(read(`migrations/${f}`));
+  const all = db.prepare('SELECT title, body, category, lang FROM texts WHERE category = ?').all(STORIES) as { title: string; body: string; category: string; lang: Learn }[];
+  const at = new Map(all.map((s) => [`${s.lang} ${storyNumber(s.title, s.category)}`, s]));
+  let [lines, found] = [0, 0];
+  for (const s of all) {
+    assert.ok(asPublished(s), `${s.lang} ${s.title}: run node scripts/story-prints.mjs`);
+    // The same text the reader's buttons ask for.
+    const shown = parse(s.body, s.lang).map((p) => p.flat().map((t) => t.w).join('').replace(/\s+/g, ' ').trim());
+    for (const lang of LEARN) {
+      if (lang === s.lang) continue;
+      const to = at.get(`${lang} ${storyNumber(s.title, s.category)}`)!;
+      const own = storyLines(s, to);
+      const target = to.body.split('\n').filter((l) => l.trim());
+      shown.forEach((line, i) => {
+        lines++;
+        if (!Object.hasOwn(own, line)) return;
+        found++;
+        assert.equal(own[line], target[i], `${s.lang} to ${lang} ${s.title}, line ${i + 1}`);
+      });
+    }
+  }
+  assert.ok(found / lines > 0.99, `${found} of ${lines}`);
+  const joke = storyLines(at.get('en 39')!, at.get('de 39')!);
+  assert.equal(joke['"He said it\'s cloudy," said Lucia quickly.'], undefined, 'a play on words is left to the translator');
+  assert.ok(joke['Lucia almost dropped the tea.']);
 });

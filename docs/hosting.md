@@ -111,7 +111,8 @@ Keep `storagePrefix` once the app is in use: changing it resets students' saved 
 ## Costs and limits (Cloudflare free plan)
 
 - Static files (icons, styles, fonts) are free and unlimited.
-- 100,000 requests/day and 100,000 database writes/day per account. Estimated about 200 requests and 30 writes per active student per day, so roughly **500 active students per day** before the $5/month plan is needed.
+- 100,000 requests/day and 100,000 database writes/day per account. Estimated about 200 requests and 30 writes per active student per day, so roughly **500 active students per day** by these two limits.
+- 5 million database rows read/day. Since 2026-09-01 the database refuses requests until midnight UTC once this is passed. This is the limit reached first, estimated at 100 to 200 active students per day: see [the plan](version-2/LOOKUP-PLAN.md).
 - CPU: pages and translations use 4–24 ms. Login and sign-up use 24–46 ms because of password hashing, above the free plan's 10 ms, but Cloudflare tolerates occasional overruns. If students see a Cloudflare "exceeded resources" error at login, move to **Workers Paid ($5/month)**. Don't weaken password hashing to avoid it.
 - D1 Time Travel: the database can be rolled back to any point in the last 7 days (30 on the paid plan).
 

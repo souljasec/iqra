@@ -1,11 +1,12 @@
 // The word panel: everything about the chosen word. At the bottom on phones, pulled down to close;
 // beside the text on computers. Text from outside sources is only ever set via textContent.
 import { baseForms } from '../lib/lemma.ts';
-import { exampleBold, isShortQuery, tatoebaExamples, tatoebaUrl, type Example } from '../lib/meanings.ts';
+import { exampleBold, isShortQuery, sameWords, tatoebaExamples, tatoebaUrl, type Example } from '../lib/meanings.ts';
 import { offers, type Chosen } from '../lib/sheet.ts';
 import { isStatus } from '../lib/terms.ts';
 import { pullDown } from './drag.ts';
 import { computer } from './pages.ts';
+import { isOneLine } from './player.ts';
 import { sayOrTell, words } from './say.ts';
 import { chosen, config, fillParent, level, link, lookUp, onChange, remove, setLevel, setMeaning, termOf } from './terms.ts';
 
@@ -51,7 +52,7 @@ function fill(c: Chosen) {
   $('level-box').hidden = !c.savable; // sentences are not vocabulary
   meaning.readOnly = !c.savable;
   ($('parent-form') as HTMLFormElement).hidden = true;
-  const whole = !c.sentence || c.sentence === c.q;
+  const whole = !c.sentence || isOneLine() || sameWords(c.sentence, c.q); // shown already, or has its own button
   $('whole-box').hidden = whole;
   $('whole').hidden = false;
   $('whole-tr').replaceChildren();

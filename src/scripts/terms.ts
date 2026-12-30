@@ -2,8 +2,8 @@
 // bubble and the panel both show this, and both change it through here. A change is shown at once and
 // taken back if the server does not accept it.
 import type { Learn } from '../lib/languages.ts';
-import { googleText, googleUrl, myMemoryResult, myMemoryUrl } from '../lib/meanings.ts';
-import { addAnswer, chosenWord, newParent, parentChoice, savedTerm, sourceSentence, type Answer, type Chosen } from '../lib/sheet.ts';
+import { googleText, googleUrl, myMemoryResult, myMemoryUrl, ownLine } from '../lib/meanings.ts';
+import { addAnswer, chosenWord, newParent, nowLearning, parentChoice, savedTerm, sourceSentence, type Answer, type Chosen } from '../lib/sheet.ts';
 import { LEARNING, statusClass, type Status, type Term } from '../lib/terms.ts';
 import { keyOf } from '../lib/tokenize.ts';
 import { xpFeedback } from './celebrate.ts';
@@ -14,6 +14,7 @@ export const config = JSON.parse(document.getElementById('sheet')!.dataset.confi
   lang: Learn; // the text's language
   meaning: Learn; // the language of meanings
   terms: Record<string, Term>; // the user's terms in this text (+ their parents)
+  lines: Record<string, string>; // an Everyday Story: its lines in the language of meanings
   i18n: Record<'failed' | 'saveFailed' | 'listenSentence' | 'textDone' | 'unlink', string>;
 };
 
@@ -27,13 +28,15 @@ export const termOf = (term: string): Term | undefined => config.terms[term];
 /** The level of the chosen word; none = new. */
 export const level = () => (chosen ? termOf(chosen.term)?.s : undefined);
 
-/** Chooses a word or phrase: its own meaning shows at once, the dictionary's follow. */
-export async function choose(q: string, sentence: string, acrossSentences: boolean) {
+/** Chooses a word or phrase: its own meaning shows at once, the dictionary's follow. A new word that was tapped is saved with it, at level 1. */
+export async function choose(q: string, sentence: string, acrossSentences: boolean, tapped: boolean) {
   const c = chosenWord(q, sentence, acrossSentences, termOf(keyOf(q))?.t ?? '');
   chosen = c;
   changed();
   addAnswer(c, await lookUp(q));
-  if (chosen === c) changed(); // else another word was tapped meanwhile
+  if (chosen !== c) return; // another word was tapped meanwhile
+  if (nowLearning(c, level(), tapped)) save();
+  else changed();
 }
 
 export function unchoose() {
@@ -60,8 +63,10 @@ async function serverTranslation(q: string): Promise<Answer | null> {
   return r?.ok ? r.json() : null;
 }
 
-/** Server first; when its sources refuse Cloudflare's IPs, straight from this phone. Null when both fail. */
+/** A story's own line first. Then the server; when its sources refuse Cloudflare's IPs, straight from this phone. Null when all fail. */
 export async function lookUp(q: string): Promise<Answer | null> {
+  const own = ownLine(config.lines, q);
+  if (own) return { vi: own };
   const j = await serverTranslation(q);
   return j?.vi ? j : translateHere(q).catch(() => null);
 }

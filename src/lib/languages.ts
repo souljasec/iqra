@@ -15,8 +15,15 @@ export type Language = {
   sample: string;
   /** Tatoeba's language code. */
   tatoeba: string;
-  /** Abbreviations that stay one word and don't end a sentence; regex, dots are literal. */
+  /** Abbreviations that stay one word and don't end a sentence; regex, dots are literal. No
+      ordinary words that also end sentences (English "no.", Russian "им."). */
   abbreviations: string[];
+  /** Abbreviations that often stand last in a sentence: they end it when a capital follows. */
+  closing: string[];
+  /** Nouns that follow a number with a full stop ("am 3. Mai"), where nouns have capitals. */
+  ordinals?: RegExp;
+  /** "Tom asked" after a closing quote, in languages that put no comma or dash there. */
+  said?: RegExp;
   /** Hyphenated words are one word ("anak-anak"). */
   hyphens: boolean;
   /** Written right to left. */
@@ -36,7 +43,9 @@ const LANGUAGES = {
     tatoeba: 'eng',
     // Lute's English exceptions minus "in." and "No.", which end sentences far more often than
     // they abbreviate in learner texts ("Come in.", "No.").
-    abbreviations: ['Mrs.', 'Mr.', 'Dr.', 'Vds.', 'Vd.', 'U.S.', 'St.', 'pp.', 'Jr.', 'p.m.', 'a.m.', 'Inc.', 'Gov.', 'Rep.', 'Ms.', 'Sen.', 'Co.'],
+    abbreviations: ['Mrs.', 'Mr.', 'Dr.', 'Vds.', 'Vd.', 'U.S.', 'St.', 'pp.', 'Jr.', 'Inc.', 'Gov.', 'Rep.', 'Ms.', 'Sen.', 'Co.', 'Prof.', 'Sr.', 'Mt.', 'vs.', 'e.g.', 'i.e.'],
+    closing: ['a.m.', 'p.m.', 'etc.'],
+    said: /^(?:(?:the|my|his|her) )?(?:\p{L}+ ){1,2}(?:says?|said|asks?|asked|cries|cried|shouts?|shouted|repl(?:y|ies|ied)|answers?|answered|whispers?|whispered|calls|called)(?!\p{L})/iu,
     hyphens: false,
   },
   vi: {
@@ -47,6 +56,8 @@ const LANGUAGES = {
     sample: 'Xin chào! Chúng ta cùng đọc tiếng Việt nhé.',
     tatoeba: 'vie',
     abbreviations: ['TP.', 'Tp.', 'PGS.', 'GS.', 'ThS.', 'TS.', 'BS.'],
+    closing: ['v.v.'],
+    said: /^(?:\p{L}+ ){1,2}(?:hỏi|nói|đáp|kêu|hét|reo|trả lời|thì thầm)(?!\p{L})/u,
     hyphens: false,
   },
   id: {
@@ -56,7 +67,8 @@ const LANGUAGES = {
     voices: ['Damayanti', 'Microsoft Gadis'],
     sample: 'Halo! Mari kita membaca dalam bahasa Indonesia.',
     tatoeba: 'ind',
-    abbreviations: ['Bpk.', 'Sdr.', 'Dr.', 'dr.', 'Drs.', 'Prof.', 'Jl.'],
+    abbreviations: ['Bpk.', 'Sdr.', 'Dr.', 'dr.', 'Drs.', 'Prof.', 'Jl.', 'Ny.', 'Tn.', 'No.'],
+    closing: ['dll.', 'dsb.', 'dst.'],
     hyphens: true,
   },
   ar: {
@@ -66,7 +78,8 @@ const LANGUAGES = {
     voices: ['Majed', 'Microsoft Hamed', 'Microsoft Zariyah'],
     sample: 'مَرْحَبًا! هَيَّا نَقْرَأُ بِالْعَرَبِيَّةِ.',
     tatoeba: 'ara',
-    abbreviations: [],
+    abbreviations: ['د.', 'أ.'],
+    closing: [],
     hyphens: false,
     rtl: true,
   },
@@ -77,7 +90,8 @@ const LANGUAGES = {
     voices: ['Mónica', 'Paulina', 'Microsoft Elvira', 'Microsoft Dalia'],
     sample: '¡Hola! Vamos a leer en español.',
     tatoeba: 'spa',
-    abbreviations: ['Sr.', 'Sra.', 'Srta.', 'Dr.', 'Dra.', 'Ud.', 'Uds.'],
+    abbreviations: ['Sr.', 'Sra.', 'Srta.', 'Dr.', 'Dra.', 'Ud.', 'Uds.', 'Sres.', 'Prof.', 'Sta.', 'Sto.', 'Av.', 'Avda.', 'núm.', 'p.\\s?ej.'],
+    closing: ['a.\\s?m.', 'p.\\s?m.', 'etc.'],
     hyphens: false,
   },
   fr: {
@@ -87,7 +101,8 @@ const LANGUAGES = {
     voices: ['Thomas', 'Amélie', 'Microsoft Denise'],
     sample: 'Bonjour ! Lisons ensemble en français.',
     tatoeba: 'fra',
-    abbreviations: ['M.', 'Mme.', 'Mlle.', 'Dr.'],
+    abbreviations: ['M.', 'Mme.', 'Mlle.', 'Dr.', 'MM.', 'St.', 'Ste.', 'av.', 'p.\\s?ex.'],
+    closing: ['etc.'],
     hyphens: true,
   },
   de: {
@@ -97,7 +112,9 @@ const LANGUAGES = {
     voices: ['Anna', 'Microsoft Katja'],
     sample: 'Hallo! Lesen wir zusammen auf Deutsch.',
     tatoeba: 'deu',
-    abbreviations: ['Dr.', 'Prof.', 'Hr.', 'Fr.', 'Nr.', 'z.B.', 'bzw.', 'usw.'],
+    abbreviations: ['Dr.', 'Prof.', 'Hr.', 'Fr.', 'Nr.', 'bzw.', 'Frl.', 'St.', 'Str.', 'z.\\s?B.', 'd.\\s?h.', 'u.\\s?a.', 'ca.', 'evtl.', 'ggf.', 'inkl.', 'vgl.'],
+    closing: ['usw.', 'etc.', 'v.\\s?Chr.'],
+    ordinals: /^(?:Januar|Februar|März|April|Mai|Juni|Juli|August|September|Oktober|November|Dezember|Jahrhundert|Klasse|Stock|Etage|Platz|Tag|Geburtstag|Weltkrieg)/,
     hyphens: true,
   },
   it: {
@@ -107,7 +124,8 @@ const LANGUAGES = {
     voices: ['Alice', 'Microsoft Elsa'],
     sample: 'Ciao! Leggiamo insieme in italiano.',
     tatoeba: 'ita',
-    abbreviations: ['Sig.', 'Dott.', 'Prof.', 'ecc.'],
+    abbreviations: ['Sig.ra', 'Dott.ssa', 'Prof.ssa', 'sig.ra', 'dott.ssa', 'prof.ssa', 'Sig.', 'Dott.', 'Prof.', 'sig.', 'dott.', 'prof.', 'pag.'],
+    closing: ['ecc.'],
     hyphens: false,
   },
   pt: {
@@ -117,7 +135,8 @@ const LANGUAGES = {
     voices: ['Luciana', 'Microsoft Francisca'],
     sample: 'Olá! Vamos ler em português.',
     tatoeba: 'por',
-    abbreviations: ['Sr.', 'Sra.', 'Dr.', 'Dra.'],
+    abbreviations: ['Sr.', 'Sra.', 'Dr.', 'Dra.', 'Srs.', 'Srta.', 'Prof.', 'Profa.', 'Sto.', 'Sta.', 'Av.', 'p.\\s?ex.'],
+    closing: ['etc.'],
     hyphens: true,
   },
   tr: {
@@ -127,7 +146,8 @@ const LANGUAGES = {
     voices: ['Yelda', 'Microsoft Emel'],
     sample: 'Merhaba! Birlikte Türkçe okuyalım.',
     tatoeba: 'tur',
-    abbreviations: ['Dr.', 'Prof.', 'vb.', 'vs.'],
+    abbreviations: ['Dr.', 'Prof.', 'Doç.', 'Sn.', 'Cad.', 'Sok.', 'Mah.', 'No.', 'örn.'],
+    closing: ['vb.', 'vs.'],
     hyphens: false,
   },
   ru: {
@@ -137,7 +157,8 @@ const LANGUAGES = {
     voices: ['Milena', 'Microsoft Svetlana'],
     sample: 'Привет! Давайте читать по-русски.',
     tatoeba: 'rus',
-    abbreviations: ['т.д.', 'т.п.', 'т.е.', 'ул.'],
+    abbreviations: ['т.\\s?е.', 'т.\\s?к.', 'ул.', 'просп.', 'пл.', 'стр.', 'проф.', 'св.'],
+    closing: ['т.\\s?д.', 'т.\\s?п.', 'др.', 'г.', 'гг.', 'в.', 'руб.'],
     hyphens: true,
   },
   uk: {
@@ -147,7 +168,8 @@ const LANGUAGES = {
     voices: ['Lesya', 'Microsoft Polina'],
     sample: 'Привіт! Читаймо українською.',
     tatoeba: 'ukr',
-    abbreviations: ['т.д.', 'т.п.', 'вул.'],
+    abbreviations: ['вул.', 'просп.', 'пл.', 'стор.', 'проф.', 'св.', 'м.'],
+    closing: ['т.\\s?д.', 'т.\\s?п.', 'ін.', 'р.', 'рр.', 'ст.', 'грн.'],
     hyphens: true,
   },
 } satisfies Record<string, Language>;

@@ -1,6 +1,7 @@
 // The two things that can read a text aloud, behind one set of controls: the device's own voice and
 // a recording. Neither knows the page; they report lines and words by number to scripts/player.ts.
-import { heard, lineAt, lineStep, resumeAt, toQueue, wordAt } from '../lib/player.ts';
+import { framesOf, piece, type Frames } from '../lib/mp3.ts';
+import { heard, inPauses, lineAt, lineEnd, lineStep, resumeAt, toQueue, wordAt } from '../lib/player.ts';
 import type { Learn } from '../lib/languages.ts';
 import { utterance } from './voice.ts';
 
@@ -11,8 +12,10 @@ export type Sound = {
   /** Line `i` is chosen but not played yet. */
   choose(i: number): void;
   setSpeed(speed: number): void;
-  /** Goes to a part (0 to 1) of the whole recording. The device voice cannot. */
-  seek?(part: number): void;
+  /** The line at a part (0 to 1) of the whole recording; null until its length is known. The device voice has no such parts. */
+  lineAt?(part: number): number | null;
+  /** The part (0 to 1) at which line `i` starts. */
+  startOf?(i: number): number;
 };
 
 export type Reports = {
@@ -108,9 +111,18 @@ export class DeviceVoice implements Sound {
   }
 }
 
-/** A recording, with the moment each line starts and, for some, each word. */
+/**
+ * A recording, with the moment each line starts and, for some, each word. Sentence mode plays a line cut
+ * out of the file, as a sound of its own: phones that jump or stop a little late would lose its first
+ * word and let the next line be heard. A file that cannot be cut is played and stopped by the clock.
+ */
 export class Recording implements Sound {
-  private audio = new Audio();
+  private whole = new Audio();
+  private cut = new Audio(); // one line
+  private audio = this.whole; // the one of the two in use
+  private bytes: ArrayBuffer | null = null;
+  private frames: Frames | null = null;
+  private cutLine = -1; // the line in `cut`; -1 = to be cut again
   private at = 0;
   private one = false;
   private used = false;
@@ -120,27 +132,29 @@ export class Recording implements Sound {
   private tell: Reports;
 
   constructor(src: string, cues: number[], words: number[][], tell: Reports) {
-    this.cues = cues;
+    this.cues = inPauses(cues, words);
     this.words = words;
     this.tell = tell;
-    this.audio.preload = 'metadata'; // its length; the file itself is fetched below, once
-    this.audio.src = src;
+    this.whole.preload = 'metadata'; // its length; the file itself is fetched below, once
+    this.whole.src = src;
     this.load(src);
-    this.audio.addEventListener('playing', () => this.frame());
-    this.audio.addEventListener('timeupdate', () => this.check()); // goes on when the screen is off
-    this.audio.addEventListener('ended', () => tell.ended());
-    this.audio.addEventListener('pause', () => this.paused());
+    for (const a of [this.whole, this.cut]) {
+      const ifUsed = (f: () => void) => () => a === this.audio && f();
+      a.addEventListener('playing', ifUsed(() => this.frame()));
+      a.addEventListener('timeupdate', ifUsed(() => this.check())); // goes on when the screen is off
+      a.addEventListener('ended', ifUsed(() => tell.ended()));
+      a.addEventListener('pause', ifUsed(() => this.paused()));
+    }
   }
 
   play(i: number, one: boolean) {
-    const { audio } = this;
     this.used = true;
     this.one = one;
     this.at = i;
     this.said = -1;
-    const from = resumeAt(this.cues, i, audio.ended ? Infinity : audio.currentTime);
-    if (from !== audio.currentTime) audio.currentTime = from;
-    audio.play().catch(() => this.paused());
+    if (one && this.frames) this.toLine(i);
+    else this.toWhole(i);
+    this.audio.play().catch((e) => e?.name !== 'AbortError' && this.paused()); // aborted: another line was asked for
   }
 
   pause() {
@@ -148,30 +162,66 @@ export class Recording implements Sound {
   }
 
   choose(i: number) {
+    const goOn = this.audio === this.cut && !this.cut.paused;
     this.at = i;
     this.said = -1;
-    this.audio.currentTime = this.cues[i] ?? 0;
+    this.cutLine = -1;
+    this.whole.currentTime = this.cues[i] ?? 0;
+    if (goOn) this.play(i, true);
   }
 
   setSpeed(speed: number) {
-    this.audio.defaultPlaybackRate = speed; // a newly loaded file starts with this one
-    this.audio.playbackRate = speed;
+    for (const a of [this.whole, this.cut]) {
+      a.defaultPlaybackRate = speed; // a newly loaded file starts with this one
+      a.playbackRate = speed;
+    }
   }
 
-  seek(part: number) {
-    if (!this.audio.duration) return;
-    this.audio.currentTime = part * this.audio.duration;
-    this.at = lineAt(this.cues, this.audio.currentTime);
-    this.said = -1;
-    this.tell.line(this.at);
+  lineAt(part: number) {
+    return this.whole.duration ? lineAt(this.cues, part * this.whole.duration) : null;
+  }
+
+  startOf(i: number) {
+    return heard(this.cues, i, this.cues[i] ?? 0, this.whole.duration).whole;
+  }
+
+  /** The other of the two sounds; the one before must not go on. */
+  private use(a: HTMLAudioElement) {
+    if (a === this.audio) return;
+    const before = this.audio;
+    this.audio = a;
+    before.pause();
+  }
+
+  private toWhole(i: number) {
+    this.use(this.whole);
+    const { whole } = this;
+    const from = resumeAt(this.cues, i, whole.ended ? Infinity : whole.currentTime);
+    if (from !== whole.currentTime) whole.currentTime = from;
+  }
+
+  /** Line `i` on its own; the same one again goes on where it was paused. */
+  private toLine(i: number) {
+    this.use(this.cut);
+    if (this.cutLine === i) return;
+    this.cutLine = i;
+    URL.revokeObjectURL(this.cut.src);
+    this.cut.src = URL.createObjectURL(new Blob([this.bytes!.slice(...piece(this.frames!, this.cues[i], lineEnd(this.cues, i)))], { type: 'audio/mpeg' }));
   }
 
   /** The whole file, kept by the browser: moving around in it then never waits for the network. */
   private async load(src: string) {
     const r = await fetch(src).catch(() => null);
     if (!r?.ok) return; // the plain address may still work
-    const file = await r.blob().catch(() => null);
-    if (file && !this.used) this.audio.src = URL.createObjectURL(file);
+    this.bytes = await r.arrayBuffer().catch(() => null);
+    if (!this.bytes) return;
+    this.frames = framesOf(new Uint8Array(this.bytes));
+    if (!this.used) this.whole.src = URL.createObjectURL(new Blob([this.bytes], { type: r.headers.get('content-type') ?? 'audio/mpeg' }));
+  }
+
+  /** The time in the whole recording. */
+  private now() {
+    return this.audio.currentTime + (this.audio === this.cut ? this.cues[this.at] : 0);
   }
 
   /** Every screen frame, so the highlight is exact. */
@@ -184,30 +234,34 @@ export class Recording implements Sound {
   private check() {
     if (this.audio.paused || this.audio.seeking) return;
     this.report();
-    const line = lineStep(this.cues, this.at, this.audio.currentTime, this.one);
+    if (this.audio === this.whole) this.step();
+    this.sayWord();
+  }
+
+  /** On to the next line, or a stop at the end of the only one. A line on its own ends by itself. */
+  private step() {
+    const line = lineStep(this.cues, this.at, this.now(), this.one);
     if (line === null) {
       this.audio.pause();
       this.tell.ended();
-      return;
-    }
-    if (line !== this.at) {
+    } else if (line !== this.at) {
       this.at = line;
       this.said = -1;
       this.tell.line(line);
     }
-    this.sayWord();
   }
 
   /** Tells the word only when it changes. */
   private sayWord() {
-    const char = wordAt(this.words[this.at] ?? [], this.audio.currentTime);
+    if (this.audio.paused) return;
+    const char = wordAt(this.words[this.at] ?? [], this.now());
     if (char === this.said) return;
     this.said = char;
     this.tell.word(char);
   }
 
   private report() {
-    const { whole, line } = heard(this.cues, this.at, this.audio.currentTime, this.audio.duration);
+    const { whole, line } = heard(this.cues, this.at, this.now(), this.whole.duration);
     this.tell.progress(whole, line);
   }
 

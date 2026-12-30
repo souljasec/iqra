@@ -655,6 +655,84 @@ describe('security', { concurrency: false }, () => {
     assert.deepEqual((await player()).words, [], 'made for another number of lines');
   });
 
+  test('L1d a pasted text with lines broken by a page is joined once; an edit stays as typed; sentences get lines of their own', { skip: !up && 'dev server not running' }, async () => {
+    const c = await new Client().signup('Paster');
+    const lines = ['The old man lived in a small house near the river. Every morning he', 'walked to the bridge and looked at the boats. One day a boy asked him', 'why he came there every day. "I am waiting for my brother," he said.'];
+    const id = await addText(c, `Pasted ${RUN}`, lines.join('\r\n'), 'en');
+    const body = () => sql(`SELECT body FROM texts WHERE id = ${id}`)[0].body;
+    assert.equal(body(), lines.join(' '));
+    assert.match(await c.text(`/read/${id}`), /<article id="text" class="rows"/);
+    await c.req(`/texts/edit?id=${id}`, { form: { title: 'Mine', body: lines.join('\r\n'), lang: 'en', action: 'save' } });
+    assert.equal(body(), lines.join('\n'), 'parted again on purpose');
+    sql(`UPDATE texts SET audio = '/audio/missing.mp3', cues = '[0,2,4]' WHERE id = ${id}`);
+    assert.doesNotMatch(await c.text(`/read/${id}`), /<article id="text" class="rows"/, 'a recording is timed by its paragraphs');
+  });
+
+  test('L1e a new text with junk is shown cleaned before it is saved; the original can be kept', { skip: !up && 'dev server not running' }, async () => {
+    const c = await new Client().signup('Cleaner');
+    const mine = async () => sql(`SELECT title, body, lang, level, category FROM texts WHERE owner_id = ${owner} ORDER BY id`);
+    const owner = c.id();
+    const srt = '1\r\n00:00:01,000 --> 00:00:02,000\r\nHello "you"\r\n\r\n2\r\n00:00:03,000 --> 00:00:04,000\r\n</textarea><script>alert(1)</script> & me.';
+    const pasted = srt.replaceAll('\r\n', '\n');
+    const fields = { title: 'A "film" <i>', lang: 'de', level: '2', category: 'Films' };
+    const unescape = (s: string) => s.replace(/&#(\d+);/g, (_, n) => String.fromCharCode(Number(n))).replaceAll('&quot;', '"').replaceAll('&lt;', '<').replaceAll('&gt;', '>').replaceAll('&amp;', '&');
+    const box = (html: string) => unescape(html.match(/<textarea[^>]*>([^<]*)<\/textarea>/)![1]);
+    const original = (html: string) => unescape(html.match(/name="original" value="([^"]*)"/)?.[1] ?? '');
+
+    const r = await c.req('/texts/edit', { form: { ...fields, body: srt, action: 'save' } });
+    const html = await r.text();
+    assert.equal(r.status, 200, 'shown, not saved');
+    assert.equal((await mine()).length, 0);
+    assert.match(html, /role="status"[^>]*>[^<]*\(2\)/);
+    assert.ok(!box(html).includes('-->') && box(html).includes('Hello "you"'));
+    assert.equal(original(html), pasted);
+    // Inside quotes "<" is harmless: a quote of the user must not end them, and outside nothing may be left.
+    assert.ok(!html.replace(/="[^"]*"/g, '').includes('<script>alert(1)'), 'escaped');
+    assert.equal(unescape(html.match(/name="title" value="([^"]*)"/)![1]), fields.title);
+    assert.match(html, /<option value="de" selected/);
+    assert.match(html, /<option value="2" selected/);
+    assert.match(html, /name="category" value="Films"/);
+
+    // A mistake on the second page loses neither text.
+    const wrong = await (await c.req('/texts/edit', { form: { ...fields, title: '', body: 'Mine.', original: srt, action: 'save' } })).text();
+    assert.match(wrong, /role="alert"/);
+    assert.deepEqual([box(wrong), original(wrong)], ['Mine.', pasted]);
+
+    const typed = 'Hello.\n\n00:00:01,000 --> 00:00:02,000\nI want  this.';
+    assert.match(location(await c.req('/texts/edit', { form: { ...fields, body: typed, original: srt, action: 'save' } })), /^\/read\/\d+$/);
+    assert.match(location(await c.req('/texts/edit', { form: { ...fields, body: 'x', original: srt, action: 'original' } })), /^\/read\/\d+$/);
+    const same = { title: fields.title, lang: 'de', level: 2, category: 'Films' };
+    assert.deepEqual(await mine(), [{ ...same, body: typed }, { ...same, body: pasted }], 'saved to the letter');
+
+    // The kept original has the same limit as any text.
+    // A paste over the limit comes back whole: the browser must not cut it off without a word.
+    const tooLong = await (await c.req('/texts/edit', { form: { ...fields, body: 'b'.repeat(20_001) } })).text();
+    assert.ok(tooLong.includes('b'.repeat(20_001)));
+    assert.doesNotMatch(tooLong, /<textarea[^>]*maxlength/);
+    const long = await c.req('/texts/edit', { form: { ...fields, body: 'x', original: 'a'.repeat(20_001), action: 'original' } });
+    assert.equal(long.status, 200);
+    assert.notEqual(await alert(long), '');
+    assert.equal((await mine()).length, 2);
+  });
+
+  test('L1c a story brings its lines in the language of meanings; an edited one does not', { skip: !up && 'dev server not running' }, async () => {
+    const c = await new Client().signup('Reader');
+    const lines = async (id: number) => JSON.parse((await c.text(`/read/${id}`)).match(/id="sheet"[^>]* data-config="([^"]*)"/)![1].replaceAll('&quot;', '"').replaceAll('&#34;', '"').replaceAll('&#39;', "'").replaceAll('&amp;', '&')).lines as Record<string, string>;
+    const story = (lang: string) => sql(`SELECT id FROM texts WHERE lang = '${lang}' AND category = 'Everyday Stories' AND owner_id IS NULL AND title LIKE '24. %'`)[0].id as number;
+    const en = story('en');
+    sql(`UPDATE users SET meaning = 'es' WHERE id = ${await c.id()}`);
+    assert.equal((await lines(en))['He brought a bag of presents.'], 'Llevó una bolsa de regalos.');
+    const made = await c.req('/texts/edit', { form: { title: '24. Mine', body: 'He brought a bag of presents.', lang: 'en', visibility: 'private' } });
+    assert.deepEqual(await lines(Number(location(made).split('/').pop())), {}, 'an own text');
+    const es = story('es');
+    sql(`UPDATE texts SET body = body || ' ' WHERE id = ${es}`);
+    try {
+      assert.deepEqual(await lines(en), {}, 'the translation was edited');
+    } finally {
+      sql(`UPDATE texts SET body = substr(body, 1, length(body) - 1) WHERE id = ${es}`);
+    }
+  });
+
   test('T1 the reader changes the theme of one account, and only to a known one', { skip: !up && 'dev server not running' }, async () => {
     const c = await new Client().signup('Painter');
     const other = await new Client().signup('Neighbour');
