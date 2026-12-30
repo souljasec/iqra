@@ -33,7 +33,7 @@
 3. **Keep** it with a level from 1 to 5. Its yellow fades as you learn it.
 4. **Meet it again** in the next text, on a flashcard or in a game.
 
-Learn **English, Vietnamese, Indonesian, Arabic, Spanish, French, German, Italian, Portuguese, Turkish, Russian or Ukrainian**. Every text can be played, sentence by sentence, with a recording or the device's own voice. The library has English texts so far; you can add your own in all of them.
+Learn **English, Vietnamese, Indonesian, Arabic, Spanish, French, German, Italian, Portuguese, Turkish, Russian or Ukrainian**. Every text can be played, sentence by sentence, with a recording or the device's own voice. The library has 60 short stories in every one of them, more texts in English, and you can add your own.
 
 ## Run it
 
@@ -58,4 +58,4 @@ For everyday use in a class, take the latest [release](https://github.com/soulja
 
 [AGPL-3.0-or-later](LICENSE), © 2026 [souljasec](https://github.com/souljasec). Use it, host it, change it and share it for free. If you give a changed version to others, or run one for them online, share its source code under the same licence. Always keep the copyright notice. There is no warranty.
 
-The reading model follows [Lute v3](https://github.com/LuteOrg/lute-v3) (MIT); IQRA is independent and not affiliated with it. Example sentences come from [Tatoeba](https://tatoeba.org) (CC BY 2.0 FR). See [third-party notices](THIRD_PARTY_NOTICES.md).
+The reading model follows [Lute v3](https://github.com/LuteOrg/lute-v3) (MIT); IQRA is independent and not affiliated with it. Example sentences come from [Tatoeba](https://tatoeba.org) (CC BY 2.0 FR). The story recordings are AI voices generated using [Deepgram](https://deepgram.com). See [third-party notices](THIRD_PARTY_NOTICES.md).

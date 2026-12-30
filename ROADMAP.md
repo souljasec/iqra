@@ -8,7 +8,7 @@ What comes next, in order. Small fixes and the items in "Known gaps" in [docs/de
 
 ### In progress: 2.3, speaking
 
-Better sync of recordings with their text, word-by-word highlighting, shadowing, and reading a sentence aloud with a speech model on the student's own phone (only if it passes a test on real phones). Highlighting and shadowing are built, not released: [the plan](docs/version-2/SPEAKING-PLAN.md).
+Better sync of recordings with their text, word-by-word highlighting, and later, perhaps, reading a sentence aloud with a speech model on the student's own phone (only if it passes a test on real phones). Highlighting is built, not released: [the plan](docs/version-2/SPEAKING-PLAN.md).
 
 ### In progress: a voice for Everyday Stories
 

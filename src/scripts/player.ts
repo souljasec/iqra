@@ -8,7 +8,6 @@ import type { Learn } from '../lib/languages.ts';
 import { keepAwake, lockScreen } from './device.ts';
 import { drag } from './drag.ts';
 import { calm, here, layOut, reveal, sentences, setPlace } from './pages.ts';
-import { Shadowing } from './shadow.ts';
 import { DeviceVoice, Recording, type Reports, type Sound } from './sound.ts';
 import { recall, remember } from './store.ts';
 import { hasVoice } from './voice.ts';
@@ -30,9 +29,7 @@ let following = true; // until the reader moves the text themselves
 // ---- what is shown ---------------------------------------------------------
 
 function show(i: number) {
-  const next = Math.max(0, Math.min(units.length - 1, i));
-  if (next !== at) shadow.drop(); // a recording belongs to its line
-  at = next;
+  at = Math.max(0, Math.min(units.length - 1, i));
   units.forEach((u, n) => u.classList.toggle('current', n === at));
   // A sentence is inside a paragraph: hide the paragraphs without the current one too.
   document.querySelectorAll('#text p').forEach((p) => p.classList.toggle('has-current', p === units[at] || p.contains(units[at])));
@@ -107,14 +104,10 @@ const reports: Reports = {
     const words = units[at].querySelectorAll('.w');
     follow(words[Math.floor(line * (words.length - 1))]);
   },
-  stopped() {
-    setPlaying(false);
-    shadow.lineStopped();
-  },
+  stopped: () => setPlaying(false),
   ended() {
     heardAll = !one && at === units.length - 1;
     setPlaying(false);
-    shadow.lineEnded();
   },
 };
 const sound: Sound = src ? new Recording(src, cues, times, reports) : new DeviceVoice(units.map(spoken), lang, rate, reports);
@@ -140,7 +133,6 @@ function start() {
 }
 
 function play() {
-  shadow.halt(); // recording stops first
   if (!canPlay()) return;
   const from = playFrom(lineNow(), heardAll, one);
   if (from !== at) show(from); // the same line keeps its translation
@@ -150,20 +142,8 @@ function play() {
   sound.play(at, one);
 }
 
-/** The current line once, from its first word, to compare with the student's voice. */
-function playLine() {
-  if (!canPlay()) return false;
-  start();
-  setPlaying(true);
-  sound.choose(at);
-  sound.play(at, true);
-  return true;
-}
-const shadow = new Shadowing({ stop: () => pause(), play: playLine });
-
 /** Looking up a word must not be drowned out: the reader calls this before it speaks. */
 export function pause() {
-  shadow.halt();
   if (!playing) return;
   sound.pause();
   setPlaying(false);
@@ -212,7 +192,6 @@ seek.addEventListener('input', () => {
 });
 $('mode').addEventListener('click', () => {
   pause();
-  shadow.drop();
   leave();
   one = !one;
   $('mode').setAttribute('aria-pressed', String(one));

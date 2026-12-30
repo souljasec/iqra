@@ -730,7 +730,6 @@ test('flags: one for every language', () => {
 import { openAt, pageAt, savePlace, sentenceOn, viewFor } from '../src/lib/pages.ts';
 import { axisOf, letGo, swipeStep } from '../src/lib/gesture.ts';
 import { heard } from '../src/lib/player.ts';
-import { brokenOff, canRecord, hasTake, isLate, move, onTap, pickType, type Act, type Step } from '../src/lib/shadow.ts';
 import { isTheme } from '../src/lib/prefs.ts';
 
 test('pages: phones turn pages unless scrolling was chosen; computers scroll', () => {
@@ -860,36 +859,4 @@ test('library: a list is one step deeper, and is kept when coming back', () => {
   assert.deepEqual([step(true, false, true), step(true, false, false)], ['out', 'none'], 'never goes back past the library');
   assert.deepEqual([comesBack(true, 'navigate'), comesBack(false, 'reload'), comesBack(false, 'back_forward')], [true, true, true]);
   assert.deepEqual([comesBack(false, 'navigate'), comesBack(false)], [false, false]);
-});
-
-test('shadowing: record, then hear the line and then your own voice', () => {
-  const run = (...acts: Act[]) => acts.reduce(move, 'idle' as Step);
-  const take: Act[] = ['record', 'granted', 'record', 'saved'];
-  assert.deepEqual(['record', 'granted', 'record', 'saved', 'hear', 'next', 'next'].map((_, i, a) => run(...(a.slice(0, i + 1) as Act[]))), ['asking', 'recording', 'saving', 'ready', 'original', 'own', 'ready']);
-  assert.equal(run('record', 'refused'), 'idle');
-  assert.equal(run('record', 'halt', 'granted'), 'idle', 'stopped while the phone was asking: a late yes records nothing');
-  assert.equal(run('record', 'granted', 'halt'), 'saving', 'broken off: what was said is kept');
-  assert.equal(run('record', 'granted', 'record', 'empty'), 'idle');
-  assert.equal(run(...take, 'hear', 'halt'), 'ready', 'broken off while the line plays: the voice does not follow');
-  assert.equal(run(...take, 'hear', 'halt', 'next'), 'ready');
-  assert.equal(run(...take, 'record'), 'asking', 'record again');
-  for (let i = 0; i <= take.length; i++) assert.equal(run(...take.slice(0, i), 'drop'), 'idle');
-});
-
-test('shadowing: the record button, and the format a device offers', () => {
-  const steps: Step[] = ['idle', 'asking', 'recording', 'saving', 'ready', 'original', 'own'];
-  assert.deepEqual(steps.map(onTap), ['start', 'wait', 'finish', 'wait', 'start', 'start', 'start']);
-  assert.deepEqual(steps.filter(hasTake), ['ready', 'original', 'own']);
-  assert.equal(pickType(() => true), 'audio/webm;codecs=opus');
-  assert.equal(pickType((t) => t === 'audio/mp4'), 'audio/mp4');
-  assert.equal(pickType(() => false), undefined, 'left to the device');
-});
-
-
-test('shadowing: a late microphone answer, a broken-off playback, and where recording works', () => {
-  assert.equal(isLate(true, 'asking', false), false);
-  assert.deepEqual([isLate(false, 'asking', false), isLate(true, 'idle', false), isLate(true, 'asking', true)], [true, true, true]);
-  assert.equal(brokenOff('own', true, false), true);
-  assert.deepEqual([brokenOff('own', false, false), brokenOff('own', true, true), brokenOff('original', true, false)], [false, false, false]);
-  assert.deepEqual([canRecord(true, true), canRecord(false, true), canRecord(true, false)], [true, false, false]);
 });

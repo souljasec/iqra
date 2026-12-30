@@ -655,16 +655,6 @@ describe('security', { concurrency: false }, () => {
     assert.deepEqual((await player()).words, [], 'made for another number of lines');
   });
 
-  test('M1 the page delivers the record buttons hidden, for the script to show where recording works', { skip: !up && 'dev server not running' }, async () => {
-    const c = await new Client().signup('Speaker');
-    const made = await c.req('/texts/edit', { form: { title: `Speak ${RUN}`, body: 'One two.', lang: 'en', visibility: 'private' } });
-    const page = await c.text(location(made));
-    const box = page.slice(page.indexOf('id="line-box"'), page.indexOf('id="player"'));
-    assert.match(box, /<button id="rec"[^>]* hidden[\s>]/);
-    assert.match(box, /<button id="hear"[^>]* hidden[\s>]/);
-    assert.match(box, /id="shadow-status"[^>]*role="status"/);
-  });
-
   test('T1 the reader changes the theme of one account, and only to a known one', { skip: !up && 'dev server not running' }, async () => {
     const c = await new Client().signup('Painter');
     const other = await new Client().signup('Neighbour');

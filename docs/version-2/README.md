@@ -1,7 +1,7 @@
 # IQRA 2.0: plan and design drafts
 
 - `PLAN.md`: what 2.0 contains, the work steps, checks and open questions. Start here.
-- `SPEAKING-PLAN.md`: 2.3, in progress: highlighting, shadowing and reading aloud.
+- `SPEAKING-PLAN.md`: 2.3, in progress: highlighting; reading aloud perhaps later.
 - `STORIES-PLAN.md`: Everyday Stories: texts done, AI voice in progress.
 - `design-drafts.html`: the clickable design. Open it in a browser; it works offline.
 - `draft-source/`: the parts of the draft. Change them, then run `python3 build.py` there.

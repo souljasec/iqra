@@ -1,9 +1,10 @@
 // The update from 1.5 to 2.0 on an invented database: no student may lose a word, level or review date.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, readdirSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { LEARN } from '../src/lib/languages.ts';
+import { parseCues, parseWords } from '../src/lib/player.ts';
 
 const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
 const files = readdirSync(new URL('../migrations', import.meta.url)).filter((f) => f.endsWith('.sql')).sort();
@@ -140,4 +141,25 @@ test('Everyday Stories: the corrections change six stories only, and not a line 
   });
   for (const lang of LEARN) for (const n of [8, 24, 37, 47, 54]) assert.equal(changed.has(`${lang} ${n}`), !(lang === 'en' && n === 24), `${lang} ${n}`);
   assert.ok([...changed].every((x) => [8, 14, 24, 37, 47, 54].includes(Number(x.split(' ')[1]))));
+});
+
+test('Everyday Stories: every English recording is there and fits its text; an edited story gets none', () => {
+  const db = new DatabaseSync(':memory:');
+  const audio = files.find((f) => f.endsWith('_story_audio_en.sql'))!;
+  for (const f of files.filter((f) => f < audio)) db.exec(read(`migrations/${f}`));
+  db.exec("UPDATE texts SET body = body || ' More.' WHERE lang = 'en' AND category = 'Everyday Stories' AND title LIKE '2. %'");
+  db.exec("UPDATE texts SET audio = '/audio/own.mp3' WHERE lang = 'en' AND category = 'Everyday Stories' AND title LIKE '3. %'");
+  db.exec(read(`migrations/${audio}`));
+  const list = db.prepare("SELECT title, body, audio, cues, words FROM texts WHERE audio LIKE '/audio/stories/%'").all() as { title: string; body: string; audio: string; cues: string; words: string }[];
+  assert.equal(list.length, 58);
+  assert.ok(!list.some((s) => /^[23]\. /.test(s.title)));
+  for (const s of list) {
+    const lines = s.body.split('\n').filter((l) => l.trim()).length;
+    const cues = parseCues(s.cues);
+    assert.equal(s.audio, `/audio/stories/en/${s.title.split('.')[0].padStart(2, '0')}.mp3`);
+    assert.ok(existsSync(new URL(`../public/recordings/${s.audio.slice('/audio/'.length)}`, import.meta.url)), s.audio);
+    assert.equal(cues.length, lines, s.title);
+    assert.ok(cues.every((c, i) => !i || c > cues[i - 1]), s.title);
+    assert.equal(parseWords(s.words, lines).length, lines, s.title);
+  }
 });

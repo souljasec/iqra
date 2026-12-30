@@ -26,7 +26,6 @@ Good to know:
 - Data lives in `.wrangler/state/` inside the project folder. Don't delete that folder: it holds every account, class and saved word. Back it up with `npm run db:backup:local` on macOS or Linux (writes a `.sql` file to `backups/`), or on any system stop the app and copy the whole `.wrangler/state/` folder. Backups hold students' personal data: keep them safe.
 - To update: stop the app (Ctrl+C), `git pull`, `npm install`, `npm start`. Students keep everything; new migrations run automatically.
 - Over plain `http://` on the Wi-Fi, phones can read, translate and listen, but can't *install* the app on the home screen (browsers allow that only on `https://` or `localhost`). Use the online version (below) if you need that.
-- "Record yourself" (sentence mode) also needs `https://` or `localhost`: browsers give a page no microphone over plain `http://`, so on the class Wi-Fi the button is not shown.
 - The app is only reachable while that computer is on and awake.
 - For a projector lesson, the teacher can simply log in on the classroom laptop: click a word to see its meaning in the side panel, drag across words for a phrase or sentence.
 

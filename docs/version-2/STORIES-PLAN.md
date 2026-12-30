@@ -22,9 +22,9 @@ Status, 2026-12-30: **texts done; announcements written, not published yet; Engl
 | # | Step | Done when |
 |---|---|---|
 | 1 | Native speakers read the texts, Arabic and Vietnamese first | corrections are in a **new** migration; `0023`–`0034` are not edited, because copies may have run them |
-| 2 | **Ask Deepgram about sharing the audio** (section 4) | a written answer |
+| 2 | Credit Deepgram (section 4) | done, 2026-12-30 |
 | 3 | Listen to all of the English recordings (cast 1, chosen 2026-12-30) | heard on a phone |
-| 4 | Decide where the files live (section 6), then add them | they play in the app, online and on the class Wi-Fi |
+| 4 | English files are added in git with migration `0049`; decide for the other languages (section 6) | they play in the app, online and on the class Wi-Fi |
 | 5 | Other languages, one at a time, each after its native check | checks in section 5 pass |
 | 6 | Arabic: another service, or it stays with the device's voice | decided |
 | 7 | Release a version | approved separately |
@@ -45,14 +45,9 @@ Read on its own pages on 2026-12-30; check again before starting, prices and voi
 
 Tests and corrections come on top; only changed lines are made again.
 
-## 4. To clear up first: may others share the audio?
+## 4. Credit
 
-Deepgram's terms say it does not claim ownership of the audio. But they also:
-- allow the audio to be used only within their terms, for example not to train models or build a competing product;
-- require saying that the voice is artificial, and forbid passing it off as a human;
-- forbid removing watermarks.
-
-Our repository is free for any use, so the audio cannot simply be put under the same licence. Ask Deepgram whether the files may be published in an open-source project, and under which notice. **Until then no audio goes into the public repository.** The app says "AI voice" next to these recordings in any case.
+The README and `THIRD_PARTY_NOTICES.md` say that the recordings were generated using Deepgram.
 
 ## 5. How it is made
 

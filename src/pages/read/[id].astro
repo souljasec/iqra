@@ -133,22 +133,7 @@ const config = {
       </div>
 
       <div id="line-box" dir="ltr">
-        <div id="line-actions">
-          <button id="line-translate" class="btn secondary small">{t('player.translate')}</button>
-          <button id="rec" type="button" class="btn secondary small" hidden data-record={t('shadow.record')} data-stop={t('shadow.stop')}><span class="off"><Icon name="mic" size={18} /></span><span class="on"><Icon name="stop" size={18} /></span><span class="lbl">{t('shadow.record')}</span></button>
-          <button id="hear" type="button" class="btn secondary small" hidden><Icon name="speaker" size={18} />{t('shadow.hear')}</button>
-        </div>
-        <p
-          id="shadow-status"
-          class="hint"
-          role="status"
-          data-asking={t('shadow.asking')}
-          data-recording={t('shadow.recording')}
-          data-ready={t('shadow.ready')}
-          data-original={t('shadow.original')}
-          data-own={t('shadow.own')}
-          data-no-mic={t('shadow.noMic')}
-        ></p>
+        <button id="line-translate" class="btn secondary small">{t('player.translate')}</button>
         <p id="line-tr" lang={meaning} dir="auto" aria-live="polite"></p>
         <span id="line" class="hint"></span>
       </div>

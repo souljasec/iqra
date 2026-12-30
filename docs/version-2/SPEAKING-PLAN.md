@@ -1,12 +1,12 @@
-# Plan: highlighting, shadowing and reading aloud (2.3)
+# Plan: word highlighting, and perhaps speaking later (2.3)
 
-Status, 2026-12-30: **A's highlighting and B are built, not released.** Written 2026-12-29 from the code at 2.2.0.
+Status, 2026-12-30: **A's highlighting is built, not released. B was built, tried and taken out again: sentence mode is for reading and listening only.** Written 2026-12-29 from the code at 2.2.0.
 
 | | Built | Still open |
 |---|---|---|
 | Updates | security updates of the packages | `npm audit` still lists 6 (4 moderate, 2 high) in what Astro uses to optimise SVG files; no fix without going back to an old Astro. The app never gives it files from users |
 | A | word times (`texts.words`), highlighting, `scripts/word_times.py` | the times themselves for each recording, checked by ear |
-| B | recording and "hear both" in sentence mode, checked in Chrome on a computer | a real iPhone and a cheap Android (section 4) |
+| B | taken out on 2026-12-30 | perhaps a recording exercise among the games or flashcards one day; nothing is planned |
 | C | model tried on a computer (section 5), test page ready | the test with 5 students on their phones |
 
 **Goal:** students also speak, not only read and listen. A feature ships only if it does its job properly.
@@ -16,10 +16,10 @@ Status, 2026-12-30: **A's highlighting and B are built, not released.** Written 
 | | Feature | Decision |
 |---|---|---|
 | A | **Better sync** of recordings with their text, and **word-by-word highlighting** | Build first |
-| B | **Shadowing:** hear a sentence, repeat it, compare your own voice | Build second |
+| B | **Shadowing:** hear a sentence, repeat it, compare your own voice | Dropped from the reader |
 | C | **Read the sentence aloud:** the app shows which words it heard | Test first (section 5). Built only if it passes |
 
-2.3 is complete with A and B. C joins only if it passes.
+2.3 is complete with A. C joins only if it passes, and not in sentence mode: its place in the app is still to be decided.
 
 **Left out:** saying single words, on flashcards or in games. Speech recognition is weaker on them, and wrapping the word in a phrase does not fix that well enough. No pronunciation score either: the model tells which words it heard, not how well they were said.
 
@@ -62,18 +62,9 @@ For C this means no cost per use, and the voice never leaves the phone.
 
 Done when: in the texts checked by ear, lines and words light up within about 0.2 seconds of the sound, at every speed, after a jump and in sentence mode; and every guessed time has been checked. Only texts with a recording gain from this.
 
-## 4. B: shadowing
+## 4. B: shadowing (dropped)
 
-In sentence mode: **listen → record → hear both**, as often as wanted.
-
-- The original stops before recording starts, so it is not recorded too.
-- The recording stays in memory and is gone on leaving the sentence. It is never saved or sent.
-- The microphone is asked for only on the first tap, and released after each recording.
-- Refused or missing microphone: a short message, and the reader works as before.
-- iPhone and Android record in different formats; use what the device offers.
-- No XP at first, because nothing can check that the student spoke.
-
-Done when: it works on a real iPhone and a cheap Android, including after a phone call and with headphones.
+Listen, record yourself, hear both, in sentence mode. It worked on a computer, but a record button does not belong where students read and listen. The code is not in the app.
 
 ## 5. C: reading aloud
 
@@ -92,7 +83,7 @@ A small page outside the app. English, 5 students, 20 sentences each, on their o
 In TinyASR's own English tests it gets about 8 to 14 words in 100 wrong. We know the sentence in advance, which should help, but accents and children may be harder. **If it fails, C is dropped**, not shipped as "beta".
 
 ### If it passes
-1. The student taps the microphone in sentence mode. The first time: "Download the speech model, 32 MB?"
+1. The student taps the microphone (where in the app: to be decided, not in sentence mode). The first time: "Download the speech model, 32 MB?"
 2. They read the sentence. Words that were heard turn green; the others can be tapped to hear them, then tried again.
 3. The wording is always "I heard these words", never "wrong". A miss never costs XP. Any XP for reading aloud has a daily limit, as games do.
 4. A phone that cannot run it does not show the microphone for C.
@@ -124,7 +115,7 @@ There the buttons are hidden, and `docs/hosting.md` explains why. The app itself
 |---|---|---|
 | 0 | Dependency security updates, released separately as 2.2.1 | `npm audit` looked at, all tests pass |
 | 1 | A: measure the sync, choose the tool, word times and highlighting | section 3 |
-| 2 | B: shadowing | section 4 |
+| 2 | B: shadowing | dropped, section 4 |
 | 3 | C: test page and test on phones | pass or fail is written down here |
 | 4 | C in the reader, only after a pass | section 5 |
 | 5 | Guide, privacy page, `THREATS.md` (microphone), third-party notices, hosting, screenshots | they match the app |

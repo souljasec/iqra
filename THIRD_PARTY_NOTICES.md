@@ -32,6 +32,10 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
+## Deepgram
+
+The story recordings are AI voices generated using Deepgram (https://deepgram.com).
+
 ## Tatoeba
 
 Example sentences are fetched from Tatoeba (https://tatoeba.org) at run time, under CC BY 2.0 FR. Sentences are not bundled in this repository.
